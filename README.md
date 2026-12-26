@@ -16,7 +16,12 @@ keeps track of what others owe you (and what you owe them), and keeps an eye on 
 <img src="screenshots/en/1-home.png" width="200" alt="Home: monthly spending chart by category">&nbsp;&nbsp;
 <img src="screenshots/en/2-add-expense.png" width="200" alt="New expense">&nbsp;&nbsp;
 <img src="screenshots/en/3-shared.png" width="200" alt="Shared: who owes you and who you owe">&nbsp;&nbsp;
-<img src="screenshots/en/4-subscriptions.png" width="200" alt="Active and inactive subscriptions">
+<img src="screenshots/en/4-subscriptions.png" width="200" alt="Monthly subscriptions and their next charge">
+
+<br><br>
+
+<img src="screenshots/en/5-login.png" width="200" alt="Illustrated sign-in screen">&nbsp;&nbsp;
+<img src="screenshots/en/6-home-dark.png" width="200" alt="Home in dark mode">
 
 </div>
 
@@ -24,12 +29,15 @@ keeps track of what others owe you (and what you owe them), and keeps an eye on 
 
 - **Monthly overview** with a chart by category, filterable by fixed and variable expenses.
 - **Add an expense in seconds**: amount, category, done. The description is optional.
-- **Shared expenses**: track who owes you and who you owe, and mark them as settled.
-- **Subscriptions**: how much you pay per month, the estimated next charge, and which ones you stopped paying.
+- **Shared expenses**: split one expense with several people, by percentage or exact amount. What they owe
+  can never exceed the total, and each person is settled separately.
+- **Subscriptions**: mark an expense as monthly and it is recorded automatically on the same day every month,
+  shared amounts included. Edit, cancel or reactivate it at any time; past charges are kept.
 - **Custom categories** with their own icon and color.
 - **CSV export** of your expenses.
 - **Email account**, synced to the cloud. You can delete it from within the app.
-- Spanish and English, dark mode.
+- Spanish and English, with a light and a dark theme you choose inside the app.
+- Illustrations drawn in code with SwiftUI, so they stay sharp in any size.
 
 ## How it's built
 
@@ -38,17 +46,18 @@ keeps track of what others owe you (and what you owe them), and keeps an eye on 
 | **UI** | SwiftUI, MVVM architecture |
 | **Backend** | [Supabase](https://supabase.com) (Auth + Postgres with Row Level Security) |
 | **Offline** | Local cache of the current month, optimistic saves |
-| **Tests** | XCTest (expenses, shared balances, subscriptions, CSV, auth) |
+| **Tests** | XCTest (expenses, shared balances, subscriptions, CSV, auth, color contrast) and SQL tests in a throwaway Postgres |
 
 ```
 MyBasics/
 ├── App/          # App entry point and dependency container
-├── Models/       # Expense, Category, Debt...
+├── Models/       # Expense, Category, Debt, Subscription...
 ├── ViewModels/   # Screen logic and analytics
 ├── Views/        # SwiftUI screens and components
 ├── Services/     # Supabase and mock repositories
 └── Utilities/
 supabase/schema.sql   # Tables, RLS policies and functions
+supabase/tests/run.sh # Tests the schema and the v1.0 migration (needs Docker)
 ```
 
 ## Running it locally

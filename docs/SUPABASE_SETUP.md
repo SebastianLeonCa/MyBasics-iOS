@@ -24,8 +24,8 @@ Tiempo estimado: 10 minutos. Todo en el plan gratuito.
    - Si aparece un aviso de *“destructive operations”*, es por los `drop policy if exists` que
      permiten re-ejecutar el script sin errores. Confirma con **Run this query**.
    - Debe terminar en **Success**. Puedes volver a ejecutarlo cuando quieras: no borra datos.
-4. Comprueba en **Table Editor** que existen `categories`, `expenses` y `debts`, y que las tres muestran
-   el candado de **RLS enabled**.
+4. Comprueba en **Table Editor** que existen `categories`, `expenses`, `debts`, `subscriptions` y
+   `subscription_imports`, y que todas muestran el candado de **RLS enabled**.
 
 ## 3. Crear un usuario de prueba
 
@@ -72,6 +72,14 @@ Tiempo estimado: 10 minutos. Todo en el plan gratuito.
    Si lo marcaste como compartido, también aparece en **debts**.
 5. Cierra la app por completo (desliza desde el selector de apps) y vuelve a abrirla: el gasto sigue ahí. ✅
 
+## Actualizar desde la v1.0
+
+1. Exporta a CSV `expenses`, `debts` y `categories` desde **Table Editor** (respaldo).
+2. Ejecuta de nuevo **todo** `schema.sql`. La v1.0 sigue funcionando después.
+3. Instala la v1.1. Al abrirla, los gastos de la categoría Suscripciones se convierten en suscripciones:
+   activas si tuvieron un cobro en los últimos 35 días, canceladas si no.
+4. Desde ese momento no agregues suscripciones a mano con la v1.0: quedarían duplicadas.
+
 ## Problemas comunes
 
 | Mensaje en la app | Causa probable |
@@ -85,9 +93,14 @@ Tiempo estimado: 10 minutos. Todo en el plan gratuito.
 ## Qué hay en `schema.sql`
 
 - **Tablas** `categories`, `expenses`, `debts` (los “Compartidos” de la app). Dinero en `integer` de centavos.
+- **`subscriptions`**: suscripciones mensuales. `subscription_imports` marca qué usuarios ya convirtieron
+  sus gastos de la v1.0 en suscripciones (ocurre una sola vez, al abrir la v1.1).
 - **Índices** por `user_id` y `(user_id, spent_at)`.
 - **RLS “own rows”**: cada usuario solo lee/escribe filas con su `auth.uid()`. Además, un gasto solo puede usar
   categorías propias y un compartido solo puede colgar de gastos propios.
 - **`save_expense(p_expense, p_debts)`**: guarda el gasto y sus compartidos en una sola transacción
   (si algo falla, no queda nada a medias). Corre con los permisos del usuario, así que RLS aplica.
+  Rechaza que lo que te deben supere el total.
+- **`sync_subscriptions(p_timezone)`**: la app la llama al abrirse; registra los cobros vencidos, sin duplicarlos.
+- **`set_subscription_active(…)`**: cancela o reactiva una suscripción.
 - **Trigger `on_auth_user_created`**: siembra las 8 categorías por defecto al crear un usuario.

@@ -27,7 +27,7 @@ Apple Developer Program (99 USD/año).
 | ✅ | **Cifrado:** agregar `ITSAppUsesNonExemptEncryption = NO` al Info.plist (solo usa el HTTPS del sistema). Evita la pregunta en cada subida. | `Config/Info.plist` |
 | ✅ | **Solo iPhone y solo vertical** (`TARGETED_DEVICE_FAMILY = 1`, solo *Portrait*). Así no hacen falta capturas de iPad. | `project.pbxproj` |
 | ⬜ | **Bundle ID definitivo** (hoy `sleonca.MyBasics`). Se recomienda formato `com.tunombre.mybasics`; **no se puede cambiar** después de publicar. | por decidir |
-| ⬜ | Versión `1.0` (`MARKETING_VERSION`) y build `1` (`CURRENT_PROJECT_VERSION`). **Sube el build** en cada envío a TestFlight. | ✅ valores iniciales |
+| ⬜ | Versión `1.1` (`MARKETING_VERSION`) y build `2` (`CURRENT_PROJECT_VERSION`). **Sube el build** en cada envío a TestFlight. | ✅ valores iniciales |
 | ✅ | **Login de terceros (guía 4.8):** hoy el login es solo con email, así que no aplica. Si activas Google, Apple exige ofrecer también Sign in with Apple (o una opción equivalente en privacidad) → activa los dos juntos. | — |
 | ⬜ | Si activas Apple: **revocar el token de Apple** al eliminar la cuenta (Apple lo pide). Requiere una Supabase Edge Function con la llave `.p8`. | solo si activas Apple |
 
@@ -62,8 +62,9 @@ Respuestas que corresponden a lo que hace la app hoy:
 - ⬜ Mínimo **3**, máximo 10, para **iPhone 6.9"** (1320×2868 o 1290×2796 px). Con eso Apple
   reutiliza para tamaños menores. Si dejas iPad: también **iPad 13"**.
 - ✅ Capturas en `screenshots/es` y `screenshots/en` (1320×2868, iPhone 18 Pro Max, datos de ejemplo sin marcas):
-  Inicio, Nuevo gasto, Compartidos, Suscripciones y Login. Para regenerarlas: lanzar la app (Debug) con
-  `-useMockData` y además `-screenshotTab shared|subscriptions`, `-screenshotAddExpense` o `-mockSignedOut`.
+  Inicio (claro y oscuro), Nuevo gasto, Compartidos, Suscripciones y Login. Para regenerarlas: lanzar la app (Debug) con
+  `-useMockData` y además `-screenshotTab shared|subscriptions`, `-screenshotAddExpense` o `-mockSignedOut`
+  (y `-appearance dark` para el modo oscuro).
 
 ### C.4 Notas para el revisor de Apple
 - ⬜ **Cuenta de prueba obligatoria** (la app pide login): crea en Supabase un usuario
