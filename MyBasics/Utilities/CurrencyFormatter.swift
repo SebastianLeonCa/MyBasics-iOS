@@ -134,9 +134,8 @@ enum CurrencyFormatter {
         return "\(units)\(decimalSeparator(locale: locale))\(String(format: "%02d", remainder))"
     }
 
-    /// Redondea a la unidad mínima que se puede escribir (CLP: pesos enteros; USD: centavos).
-    static func roundedToInputable(_ cents: Int, currency: String) -> Int {
-        guard inputDecimals(for: currency) == 0 else { return cents }
-        return ((cents + centsPerUnit / 2) / centsPerUnit) * centsPerUnit
+    /// Baja a la unidad mínima que se puede escribir (CLP: pesos enteros; USD: centavos).
+    static func roundedDownToInputable(_ cents: Int, currency: String) -> Int {
+        inputDecimals(for: currency) == 0 ? cents / centsPerUnit * centsPerUnit : cents
     }
 }

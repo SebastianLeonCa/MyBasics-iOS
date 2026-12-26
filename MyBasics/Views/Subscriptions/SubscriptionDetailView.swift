@@ -15,7 +15,10 @@ struct SubscriptionDetailView: View {
         NavigationStack {
             Form {
                 Group {
-                    if subscription.isActive { editSection }
+                    if subscription.isActive {
+                        editSection
+                        if !viewModel.shares.isEmpty { sharesSection }
+                    }
                     chargesSection
                     Section {
                         if subscription.isActive {
@@ -86,6 +89,38 @@ struct SubscriptionDetailView: View {
             }
         } footer: {
             Text("Los cambios se aplican desde el próximo cobro.")
+        }
+    }
+
+    private var sharesSection: some View {
+        Section {
+            ForEach(viewModel.shares, id: \.self) { share in
+                LabeledContent {
+                    // "Le debo" es siempre el cobro completo.
+                    let cents = share.direction == .iOweThem ? (viewModel.amountCents ?? 0) : share.amountCents
+                    Text(CurrencyFormatter.string(fromCents: cents, currency: viewModel.currency))
+                        .font(Theme.amount(.body, weight: .semibold))
+                        .foregroundStyle(share.direction == .theyOweMe ? Theme.positive : Theme.negative)
+                } label: {
+                    Text(verbatim: share.counterpartyName)
+                    Text(verbatim: share.direction.displayName)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button { withAnimation { viewModel.removeShare(share) } } label: {
+                        Label("Quitar", systemImage: "trash")
+                    }
+                    .tint(.red)
+                }
+            }
+        } header: {
+            Text("Compartido en cada cobro")
+        } footer: {
+            if viewModel.sharesExceedAmount {
+                Text("Lo que te deben no puede superar el total del gasto.")
+                    .foregroundStyle(Theme.negative)
+            } else {
+                Text("Para cambiar los montos, edita el último cobro en Inicio y activa \"Aplicar a los próximos cobros\".")
+            }
         }
     }
 

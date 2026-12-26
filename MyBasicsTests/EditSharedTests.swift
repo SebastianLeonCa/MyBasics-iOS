@@ -23,7 +23,7 @@ final class EditSharedTests: XCTestCase {
             XCTAssertEqual(edited.debts[0].isSettled, settled)
             XCTAssertEqual(edited.amountCents, 1_800)
             XCTAssertEqual(vm.netAfterReimbursementCents, 700, "tu parte: 18 − 11")
-            XCTAssertEqual(vm.isDebtSettled, settled)
+            XCTAssertEqual(vm.shares[0].isSettled, settled)
             XCTAssertEqual(edited.netAmountCents, settled ? 700 : 1_800)
         }
     }
@@ -32,11 +32,9 @@ final class EditSharedTests: XCTestCase {
         let vm = AddExpenseViewModel(categoryRepository: MockCategoryRepository(), currency: "USD")
         vm.hasDebt = true
         vm.setAmountText("22")
-        XCTAssertTrue(vm.isUsingSuggestedDebt)
-        XCTAssertEqual(vm.debtAmountCents, 1_100, "sugerencia: la mitad")
-        vm.setDebtAmountText("11")
+        XCTAssertEqual(vm.owedCents, 1_100, "sugerencia: la mitad")
+        vm.setShareAmountText("11.0", for: vm.shares[0].id)
         vm.setAmountText("18")
-        XCTAssertFalse(vm.isUsingSuggestedDebt)
-        XCTAssertEqual(vm.debtAmountCents, 1_100, "lo que escribiste no cambia con el total")
+        XCTAssertEqual(vm.owedCents, 1_100, "lo que escribiste no cambia con el total")
     }
 }

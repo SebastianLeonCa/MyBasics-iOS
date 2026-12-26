@@ -81,6 +81,7 @@ final class SubscriptionDetailViewModel {
     var name: String
     var kind: ExpenseKind
     private(set) var amountText: String
+    private(set) var shares: [SubscriptionShare]
     private(set) var charges: [Expense] = []
     private(set) var hasLoaded = false
     private(set) var isSaving = false
@@ -96,6 +97,7 @@ final class SubscriptionDetailViewModel {
         self.currency = currency
         name = subscription.name ?? ""
         kind = subscription.kind
+        shares = subscription.shares
         amountText = CurrencyFormatter.inputString(fromCents: subscription.amountCents, currency: currency)
     }
 
@@ -115,10 +117,17 @@ final class SubscriptionDetailViewModel {
         copy.name = trimmed.isEmpty ? nil : trimmed
         copy.amountCents = amountCents
         copy.kind = kind
+        copy.shares = shares
         return copy
     }
 
-    var canSave: Bool { !isSaving && edited != nil && edited != subscription }
+    var sharesExceedAmount: Bool { edited.map { $0.owedCents > $0.amountCents } ?? false }
+
+    var canSave: Bool { !isSaving && edited != nil && edited != subscription && !sharesExceedAmount }
+
+    func removeShare(_ share: SubscriptionShare) {
+        if let i = shares.firstIndex(of: share) { shares.remove(at: i) }
+    }
 
     func setAmountText(_ text: String) {
         amountText = CurrencyFormatter.sanitizeInput(text, currency: currency)

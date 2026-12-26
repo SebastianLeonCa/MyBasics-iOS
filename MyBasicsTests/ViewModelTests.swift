@@ -156,14 +156,14 @@ final class AddExpenseViewModelTests: XCTestCase {
         let vm = makeViewModel()
         vm.setAmountText("5000")
         vm.hasDebt = true
-        XCTAssertEqual(vm.debtAmountCents, 250_000)
+        XCTAssertEqual(vm.owedCents, 250_000)
 
         vm.setAmountText("3001")   // la mitad exacta en centavos: 1500.50
-        XCTAssertEqual(vm.debtAmountCents, 150_050)
+        XCTAssertEqual(vm.owedCents, 150_050)
 
-        vm.setDebtAmountText("1000")
+        vm.setShareAmountText("1000", for: vm.shares[0].id)
         vm.setAmountText("9000")
-        XCTAssertEqual(vm.debtAmountCents, 100_000)
+        XCTAssertEqual(vm.owedCents, 100_000)
     }
 
     func testDebtValidation() {
@@ -172,9 +172,9 @@ final class AddExpenseViewModelTests: XCTestCase {
         vm.categoryId = F.food.id
         vm.hasDebt = true
         XCTAssertFalse(vm.canSave, "falta la persona")
-        vm.debtPerson = "Juan"
+        vm.setShareName("Juan", for: vm.shares[0].id)
         XCTAssertTrue(vm.canSave)
-        vm.setDebtAmountText("6000")
+        vm.setShareAmountText("6000", for: vm.shares[0].id)
         XCTAssertFalse(vm.canSave, "la deuda no puede superar el gasto")
     }
 
@@ -185,7 +185,7 @@ final class AddExpenseViewModelTests: XCTestCase {
 
         XCTAssertTrue(vm.isEditing)
         XCTAssertEqual(vm.amountText, "4000")
-        XCTAssertEqual(vm.debtPerson, "Ana")
+        XCTAssertEqual(vm.shares[0].name, "Ana")
         XCTAssertEqual(vm.debtDirection, .theyOweMe)
 
         vm.setAmountText("4500")

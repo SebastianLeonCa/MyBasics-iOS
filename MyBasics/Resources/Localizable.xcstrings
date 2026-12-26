@@ -37,6 +37,16 @@
         }
       }
     },
+    "%lld personas te deben %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld people owe you %2$@"
+          }
+        }
+      }
+    },
     "A mano": {
       "localizations": {
         "en": {
@@ -73,6 +83,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add expense"
+          }
+        }
+      }
+    },
+    "Agregar persona": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add person"
           }
         }
       }
@@ -166,6 +186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bar"
+          }
+        }
+      }
+    },
+    "Cada persona debe tener un monto mayor que 0.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each person needs an amount greater than 0."
           }
         }
       }
@@ -351,6 +381,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared with someone"
+          }
+        }
+      }
+    },
+    "Compartido en cada cobro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared on every charge"
           }
         }
       }
@@ -728,6 +768,16 @@
         }
       }
     },
+    "Escribe el nombre de cada persona.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter each person's name."
+          }
+        }
+      }
+    },
     "Escribe tu email arriba y vuelve a tocar “¿Olvidaste tu contraseña?”.": {
       "localizations": {
         "en": {
@@ -974,16 +1024,6 @@
         }
       }
     },
-    "Indica la persona y un monto mayor que 0 y no mayor al gasto.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the person and an amount greater than 0 and no more than the expense."
-          }
-        }
-      }
-    },
     "Iniciando sesión": {
       "localizations": {
         "en": {
@@ -1090,6 +1130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "I owe them"
+          }
+        }
+      }
+    },
+    "Lo que te deben no puede superar el total del gasto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you're owed can't exceed the expense total."
           }
         }
       }
@@ -1512,6 +1562,16 @@
         }
       }
     },
+    "Para cambiar los montos, edita el último cobro en Inicio y activa \"Aplicar a los próximos cobros\".": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To change the amounts, edit the latest charge in Home and turn on \"Apply to future charges\"."
+          }
+        }
+      }
+    },
     "Persona": {
       "localizations": {
         "en": {
@@ -1579,6 +1639,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next charge: %@"
+          }
+        }
+      }
+    },
+    "Quitar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "Quitar persona": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove person"
           }
         }
       }
@@ -1703,6 +1783,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "It will be charged automatically on day %1$lld of each month. Pending charges since that date will also be added: %2$lld."
+          }
+        }
+      }
+    },
+    "Se repetirá en cada cobro de la suscripción.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This repeats on every subscription charge."
           }
         }
       }
@@ -1921,16 +2011,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Taxi to the airport"
-          }
-        }
-      }
-    },
-    "Te debe": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Owes you"
           }
         }
       }

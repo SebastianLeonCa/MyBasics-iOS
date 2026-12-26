@@ -120,6 +120,11 @@ final class HomeViewModel {
         if old.kind != new.kind { target.kind = new.kind }
         if old.note != new.note { target.name = new.note }
         if old.categoryId != new.categoryId { target.categoryId = new.categoryId }
+        let shares = new.debts.map(SubscriptionShare.init)
+        // También si con el monto nuevo lo que te debían ya no cabe.
+        if old.debts.map(SubscriptionShare.init) != shares || target.owedCents > target.amountCents {
+            target.shares = shares
+        }
         if target != original { try await subscriptions.updateSubscription(target) }
     }
 

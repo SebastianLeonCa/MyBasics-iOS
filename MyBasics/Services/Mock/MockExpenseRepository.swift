@@ -72,7 +72,7 @@ final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
                 let s = subscriptions[i]
                 expenses.append(Expense(
                     categoryId: s.categoryId, amountCents: s.amountCents, kind: s.kind, note: s.name,
-                    spentAt: s.nextChargeOn, subscriptionId: s.id))
+                    spentAt: s.nextChargeOn, debts: s.newDebts(), subscriptionId: s.id))
                 subscriptions[i].nextChargeOn = SubscriptionSchedule.nextCharge(after: s.nextChargeOn, day: s.chargeDay)
                 added += 1
             }
@@ -103,6 +103,7 @@ final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
         subscriptions[i].name = subscription.name
         subscriptions[i].amountCents = subscription.amountCents
         subscriptions[i].kind = subscription.kind
+        subscriptions[i].shares = subscription.shares
     }
 
     func setSubscription(id: UUID, active: Bool) async throws {

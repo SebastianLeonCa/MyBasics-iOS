@@ -1,5 +1,24 @@
 import Foundation
 
+/// Lo que alguien te debe (o tú le debes) en cada cobro de una suscripción.
+nonisolated struct SubscriptionShare: Codable, Hashable, Sendable {
+    var counterpartyName: String
+    var amountCents: Int
+    var direction: DebtDirection
+
+    enum CodingKeys: String, CodingKey {
+        case counterpartyName = "counterparty_name"
+        case amountCents = "amount_cents"
+        case direction
+    }
+
+    init(_ debt: Debt) {
+        counterpartyName = debt.counterpartyName
+        amountCents = debt.amountCents
+        direction = debt.direction
+    }
+}
+
 /// Suscripción mensual. Se crea al marcar un gasto como suscripción y se cobra sola cada mes.
 nonisolated struct Subscription: Identifiable, Hashable, Sendable {
     var id: UUID
@@ -15,6 +34,20 @@ nonisolated struct Subscription: Identifiable, Hashable, Sendable {
     /// nil = activa. Cancelar conserva los cobros anteriores.
     var cancelledAt: Date?
     var category: Category?
+    /// Se repite, pendiente de pago, en cada cobro.
+    var shares: [SubscriptionShare] = []
+
+    /// La suma de lo que te deben en cada cobro. Nunca debe superar el monto.
+    var owedCents: Int { shares.filter { $0.direction == .theyOweMe }.reduce(0) { $0 + $1.amountCents } }
+
+    /// Compartidos (nuevos y pendientes) para el siguiente cobro.
+    func newDebts() -> [Debt] {
+        shares.map {
+            Debt(counterpartyName: $0.counterpartyName,
+                 amountCents: $0.direction == .iOweThem ? amountCents : $0.amountCents,
+                 direction: $0.direction)
+        }
+    }
 
     var isActive: Bool { cancelledAt == nil }
 
@@ -47,12 +80,13 @@ nonisolated struct Subscription: Identifiable, Hashable, Sendable {
             kind: expense.kind, chargeDay: day,
             nextChargeOn: SubscriptionSchedule.nextCharge(after: expense.spentAt, day: day, calendar: calendar),
             category: expense.category)
+        shares = expense.debts.map(SubscriptionShare.init)
     }
 }
 
 nonisolated extension Subscription: Decodable {
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, category
+        case id, name, kind, category, shares
         case categoryId = "category_id"
         case amountCents = "amount_cents"
         case chargeDay = "charge_day"
@@ -77,6 +111,7 @@ nonisolated extension Subscription: Decodable {
             nextChargeOn: next,
             cancelledAt: try c.decodeIfPresent(Date.self, forKey: .cancelledAt),
             category: try c.decodeIfPresent(Category.self, forKey: .category))
+        shares = try c.decodeIfPresent([SubscriptionShare].self, forKey: .shares) ?? []
     }
 }
 

@@ -6,7 +6,7 @@ nonisolated enum SupabaseQuery {
     static let debtColumns = "id,counterparty_name,amount_cents,direction,is_settled,settled_at"
 
     static let subscriptionColumns =
-        "id,category_id,name,amount_cents,kind,charge_day,next_charge_on,cancelled_at,category:categories(\(categoryColumns))"
+        "id,category_id,name,amount_cents,kind,charge_day,next_charge_on,cancelled_at,shares,category:categories(\(categoryColumns))"
 
     /// Gasto con su categoría y sus montos compartidos embebidos (una sola consulta).
     static let expenseColumns =
@@ -104,15 +104,17 @@ nonisolated struct SubscriptionUpdatePayload: Encodable, Sendable {
     let name: String?
     let amount_cents: Int
     let kind: String
+    let shares: [SubscriptionShare]
 
     init(_ s: Subscription) {
         category_id = s.categoryId
         name = s.name
         amount_cents = s.amountCents
         kind = s.kind.rawValue
+        shares = s.shares
     }
 
-    private enum CodingKeys: String, CodingKey { case category_id, name, amount_cents, kind }
+    private enum CodingKeys: String, CodingKey { case category_id, name, amount_cents, kind, shares }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -120,6 +122,7 @@ nonisolated struct SubscriptionUpdatePayload: Encodable, Sendable {
         try c.encode(name, forKey: .name)   // null explícito: permite borrar el nombre
         try c.encode(amount_cents, forKey: .amount_cents)
         try c.encode(kind, forKey: .kind)
+        try c.encode(shares, forKey: .shares)
     }
 }
 

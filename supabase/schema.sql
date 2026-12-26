@@ -69,6 +69,10 @@ create table if not exists public.subscriptions (
     created_at     timestamptz not null default now()
 );
 
+-- Lo que te deben (o debes) en cada cobro: [{counterparty_name, amount_cents, direction}].
+alter table public.subscriptions add column if not exists shares jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(shares) = 'array');
+
 -- Marca de qué usuarios ya convirtieron sus gastos antiguos en suscripciones (una sola vez).
 create table if not exists public.subscription_imports (
     user_id     uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -220,6 +224,27 @@ grant execute on function public.next_charge_date(date, integer) to authenticate
 
 
 -- -----------------------------------------------------------------------------
+-- expense_shares: compartidos de un gasto, en el formato de subscriptions.shares.
+-- -----------------------------------------------------------------------------
+
+create or replace function public.expense_shares(p_expense_id uuid)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'counterparty_name', d.counterparty_name, 'amount_cents', d.amount_cents, 'direction', d.direction
+    ) order by d.created_at, d.id), '[]'::jsonb)
+    from public.debts d where d.expense_id = p_expense_id;
+$$;
+
+revoke execute on function public.expense_shares(uuid) from public, anon;
+grant execute on function public.expense_shares(uuid) to authenticated;
+
+
+-- -----------------------------------------------------------------------------
 -- save_expense: crea o actualiza un gasto y sus montos compartidos en UNA transacción.
 -- Se llama desde la app con supabase.rpc("save_expense", ...).
 -- SECURITY INVOKER: corre con los permisos del usuario, así que las políticas RLS aplican.
@@ -288,16 +313,22 @@ begin
         is_settled        = excluded.is_settled,
         settled_at        = excluded.settled_at;
 
+    if (select sum(d.amount_cents) from public.debts d where d.expense_id = v_id and d.direction = 'they_owe_me')
+       > (select e.amount_cents from public.expenses e where e.id = v_id) then
+        raise exception 'Lo que te deben supera el total del gasto' using errcode = '23514';
+    end if;
+
     if coalesce((p_expense ->> 'starts_subscription')::boolean, false) then
         select * into v_expense from public.expenses where id = v_id;
         -- Si ya pertenece a una suscripción no se crea otra (p. ej. al reintentar).
         if v_expense.subscription_id is null then
             v_charged_on := (v_expense.spent_at at time zone coalesce(p_expense ->> 'timezone', 'UTC'))::date;
-            insert into public.subscriptions (category_id, name, amount_cents, kind, charge_day, next_charge_on)
+            insert into public.subscriptions (category_id, name, amount_cents, kind, charge_day, next_charge_on, shares)
             values (
                 v_expense.category_id, v_expense.note, v_expense.amount_cents, v_expense.kind,
                 extract(day from v_charged_on)::integer,
-                public.next_charge_date(v_charged_on, extract(day from v_charged_on)::integer)
+                public.next_charge_date(v_charged_on, extract(day from v_charged_on)::integer),
+                public.expense_shares(v_id)
             )
             returning id into v_subscription_id;
             update public.expenses set subscription_id = v_subscription_id where id = v_id;
@@ -317,7 +348,7 @@ grant execute on function public.save_expense(jsonb, jsonb) to authenticated;
 --  1. La primera vez de cada usuario, convierte sus gastos de la categoría Suscripciones en
 --     suscripciones (agrupados por descripción). Los gastos conservan monto, fecha y tipo; solo
 --     se enlazan. Con cobro en los últimos 35 días = activa; si no, queda cancelada.
---  2. Registra los cobros vencidos, cada uno con su fecha, aunque hayan pasado varios meses.
+--  2. Registra los cobros vencidos (con sus compartidos, pendientes de pago), cada uno con su fecha, aunque hayan pasado varios meses.
 -- p_timezone (p. ej. 'America/Lima') define qué día es "hoy" para el usuario.
 -- -----------------------------------------------------------------------------
 
@@ -344,7 +375,7 @@ begin
     if not exists (select 1 from public.subscription_imports where user_id = v_uid) then
         for v_group in
             select distinct on (x.key)
-                   x.key, x.category_id, x.note, x.amount_cents, x.spent_at,
+                   x.id, x.key, x.category_id, x.note, x.amount_cents, x.spent_at,
                    (x.spent_at at time zone p_timezone)::date as charged_on
             from (
                 select e.*, lower(trim(coalesce(e.note, ''))) as key
@@ -356,12 +387,13 @@ begin
             order by x.key, x.spent_at desc
         loop
             insert into public.subscriptions
-                (category_id, name, amount_cents, kind, charge_day, next_charge_on, cancelled_at)
+                (category_id, name, amount_cents, kind, charge_day, next_charge_on, cancelled_at, shares)
             values (
                 v_group.category_id, nullif(trim(v_group.note), ''), v_group.amount_cents, 'variable',
                 extract(day from v_group.charged_on)::integer,
                 public.next_charge_date(v_group.charged_on, extract(day from v_group.charged_on)::integer),
-                case when v_group.spent_at < now() - interval '35 days' then now() end
+                case when v_group.spent_at < now() - interval '35 days' then now() end,
+                public.expense_shares(v_group.id)
             )
             returning id into v_id;
 
@@ -385,7 +417,15 @@ begin
                 -- Medianoche local: un cobro de hoy nunca queda en el futuro.
                 v_sub.next_charge_on::timestamp at time zone p_timezone,
                 v_sub.id
-            );
+            )
+            returning id into v_id;
+            insert into public.debts (expense_id, counterparty_name, amount_cents, direction)
+            select v_id, x ->> 'counterparty_name',
+                   -- "Le debo" es siempre el cobro completo.
+                   case x ->> 'direction' when 'i_owe_them' then v_sub.amount_cents
+                        else (x ->> 'amount_cents')::integer end,
+                   x ->> 'direction'
+            from jsonb_array_elements(v_sub.shares) x;
             v_sub.next_charge_on := public.next_charge_date(v_sub.next_charge_on, v_sub.charge_day);
             v_count := v_count + 1;
         end loop;

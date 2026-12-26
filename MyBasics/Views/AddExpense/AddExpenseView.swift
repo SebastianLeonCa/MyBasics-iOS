@@ -11,7 +11,7 @@ struct AddExpenseView: View {
     @FocusState private var focusedField: Field?
     @State private var showingNewCategory = false
 
-    private enum Field { case amount, note, debtPerson, debtAmount }
+    private enum Field: Hashable { case amount, note, person(UUID), share(UUID) }
 
     init(viewModel: AddExpenseViewModel, onSubmit: @escaping (Expense, Bool) -> Void) {
         _viewModel = State(initialValue: viewModel)
@@ -151,55 +151,49 @@ struct AddExpenseView: View {
                 PillPicker(options: DebtDirection.allCases, selection: $viewModel.debtDirection.animation(), title: \.displayName)
                     .accessibilityLabel("¿Quién le debe a quién?")
 
-                TextField("Persona", text: $viewModel.debtPerson)
-                    .textContentType(.name)
-                    .focused($focusedField, equals: .debtPerson)
-
-                // "Me debe": cuánto de lo que pagaste te van a devolver, y tu parte.
-                // "Le debo": no se pide: debes el gasto completo (tu parte).
+                // "Me debe": una o más personas, cada una con su porcentaje o monto, y tu parte.
+                // "Le debo": una persona y nada más: debes el gasto completo (tu parte).
                 if viewModel.debtDirection == .theyOweMe {
-                    HStack(spacing: 4) {
-                        Text("Te debe")
-                        if viewModel.isDebtSettled {
-                            Label("Ya te pagó", systemImage: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.positive)
-                                .padding(.leading, 6)
-                        }
-                        Spacer()
-                        Text(CurrencyFormatter.symbol(for: viewModel.currency))
-                            .foregroundStyle(Theme.textSecondary)
-                        // Vacío muestra la mitad en gris (sugerencia); lo que escribas queda fijo.
-                        TextField(debtPlaceholder, text: Binding(
-                            get: { viewModel.debtAmountText },
-                            set: { viewModel.setDebtAmountText($0) }
-                        ))
-                        .keyboardType(viewModel.usesDecimals ? .decimalPad : .numberPad)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize()
-                        .focused($focusedField, equals: .debtAmount)
-                        .accessibilityLabel("Monto que te debe")
+                    ForEach(viewModel.shares) { shareRow($0) }
+
+                    Button {
+                        var id: UUID?
+                        withAnimation { id = viewModel.addPerson() }
+                        if let id { focusedField = .person(id) }
+                    } label: {
+                        Label("Agregar persona", systemImage: "plus")
                     }
-                    .transition(.opacity)
+                    .buttonStyle(.borderless)
 
                     if let share = viewModel.netAfterReimbursementCents {
                         LabeledContent("Tu parte") {
                             Text(CurrencyFormatter.string(fromCents: share, currency: viewModel.currency))
                                 .font(Theme.amount(.body, weight: .semibold))
                                 .foregroundStyle(Theme.accent)
+                                .contentTransition(.numericText())
                         }
-                        .transition(.opacity)
                     }
+                } else {
+                    personField(viewModel.shares[0])
                 }
             } label: {
                 Label("Compartido con alguien", systemImage: "person.2")
             }
         } footer: {
-            if viewModel.hasDebt && !viewModel.isDebtValid {
-                Text("Indica la persona y un monto mayor que 0 y no mayor al gasto.")
-                    .foregroundStyle(Theme.negative)
+            if let problem = viewModel.shareProblem {
+                Group {
+                    switch problem {
+                    case .missingPerson: Text("Escribe el nombre de cada persona.")
+                    case .missingAmount: Text("Cada persona debe tener un monto mayor que 0.")
+                    case .exceedsTotal: Text("Lo que te deben no puede superar el total del gasto.")
+                    }
+                }
+                .foregroundStyle(Theme.negative)
             } else if viewModel.hasDebt {
-                debtExplanation
+                VStack(alignment: .leading, spacing: 4) {
+                    debtExplanation
+                    if viewModel.startsSubscription { Text("Se repetirá en cada cobro de la suscripción.") }
+                }
             }
         }
     }
@@ -215,10 +209,67 @@ struct AddExpenseView: View {
         }
     }
 
-    /// La sugerencia (la mitad del total) como texto gris del campo.
-    private var debtPlaceholder: String {
-        viewModel.suggestedDebtCents.map { CurrencyFormatter.inputString(fromCents: $0, currency: viewModel.currency) }
-            ?? amountPlaceholder
+    private func personField(_ share: ShareDraft) -> some View {
+        TextField("Persona", text: Binding(
+            get: { share.name },
+            set: { viewModel.setShareName($0, for: share.id) }
+        ))
+        .textContentType(.name)
+        .focused($focusedField, equals: .person(share.id))
+    }
+
+    /// Nombre y monto arriba; porcentajes rápidos abajo.
+    private func shareRow(_ share: ShareDraft) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                personField(share)
+                if share.isSettled {
+                    Label("Ya te pagó", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.positive)
+                }
+                Text(CurrencyFormatter.symbol(for: viewModel.currency))
+                    .foregroundStyle(Theme.textSecondary)
+                TextField(amountPlaceholder, text: Binding(
+                    get: { viewModel.amountText(for: share) },
+                    set: { viewModel.setShareAmountText($0, for: share.id) }
+                ))
+                .keyboardType(viewModel.usesDecimals ? .decimalPad : .numberPad)
+                .multilineTextAlignment(.trailing)
+                .fixedSize()
+                .focused($focusedField, equals: .share(share.id))
+                .accessibilityLabel("Monto que te debe")
+
+                if viewModel.shares.count > 1 {
+                    Button {
+                        withAnimation { viewModel.removePerson(share.id) }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Quitar persona")
+                }
+            }
+            HStack(spacing: 8) {
+                ForEach(ShareDraft.presets, id: \.divisor) { preset in
+                    let isSelected = share.amount == .part(preset.divisor)
+                    Button {
+                        withAnimation(.snappy) { viewModel.setSharePart(preset.divisor, for: share.id) }
+                    } label: {
+                        Text(verbatim: preset.label)
+                            .font(.footnote.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .foregroundStyle(isSelected ? Color.black : Theme.textSecondary)
+                            .background(isSelected ? Theme.accent : Theme.surfaceRaised, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     /// "0.00" o "0,00" según el dispositivo ("0" si la moneda no usa decimales).

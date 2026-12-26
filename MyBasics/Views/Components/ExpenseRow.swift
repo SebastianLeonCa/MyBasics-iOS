@@ -62,7 +62,14 @@ struct ExpenseRow: View {
 
     /// Solo lo pendiente (es lo accionable). Lo que ya te devolvieron se nota en el monto tachado.
     private var sharedStatus: SharedStatus? {
-        if let debt = expense.debts.first(where: { !$0.isSettled }) {
+        let pending = expense.debts.filter { !$0.isSettled }
+        if pending.count > 1, pending.allSatisfy({ $0.direction == .theyOweMe }) {
+            let total = pending.reduce(0) { $0 + $1.amountCents }
+            return SharedStatus(
+                text: String(localized: "\(pending.count) personas te deben \(money(total))"),
+                icon: "arrow.down.left", color: Theme.positive)
+        }
+        if let debt = pending.first {
             return debt.direction == .theyOweMe
                 ? SharedStatus(
                     text: String(localized: "\(debt.counterpartyName) te debe \(money(debt.amountCents))"),

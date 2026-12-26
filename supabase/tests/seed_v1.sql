@@ -12,3 +12,5 @@ from (values
     ('Comida', 1250, 'variable', 'Almuerzo', 1)
 ) as d (cat, cents, kind, note, days_ago)
 join public.categories c on c.name = d.cat and c.user_id = '00000000-0000-0000-0000-00000000000a';
+insert into public.debts (expense_id, user_id, counterparty_name, amount_cents, direction, is_settled)
+select id, user_id, 'Juan', 800, 'they_owe_me', true from public.expenses where note = 'netflix ';

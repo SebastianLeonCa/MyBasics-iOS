@@ -82,8 +82,8 @@ final class CurrencyFormatterTests: XCTestCase {
         XCTAssertEqual(CurrencyFormatter.inputString(fromCents: 500_000, currency: "CLP"), "5000")
         XCTAssertEqual(CurrencyFormatter.inputString(fromCents: 1_250, currency: "USD", locale: us), "12.50")
         XCTAssertEqual(CurrencyFormatter.inputString(fromCents: 1_250, currency: "PEN", locale: chile), "12,50")
-        XCTAssertEqual(CurrencyFormatter.roundedToInputable(125_050, currency: "CLP"), 125_100)
-        XCTAssertEqual(CurrencyFormatter.roundedToInputable(1_251, currency: "PEN"), 1_251)
+        XCTAssertEqual(CurrencyFormatter.roundedDownToInputable(125_050, currency: "CLP"), 125_000)
+        XCTAssertEqual(CurrencyFormatter.roundedDownToInputable(1_251, currency: "PEN"), 1_251)
     }
 }
 

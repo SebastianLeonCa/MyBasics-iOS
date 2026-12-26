@@ -59,6 +59,26 @@ select pg_temp.ok((select count(*) from public.expenses where subscription_id = 
 select public.set_subscription_active(:'sid', true, 'America/Lima');
 select pg_temp.ok(public.sync_subscriptions('America/Lima') = 0, 'reactivar no cobra lo atrasado');
 
+-- Compartidos
+select pg_temp.ok((select shares = '[{"counterparty_name":"Juan","amount_cents":800,"direction":"they_owe_me"}]'
+    from public.subscriptions where lower(name) = 'netflix'), 'importar conserva con quien se comparte');
+select public.save_expense(jsonb_build_object('id', '10000000-0000-0000-0000-000000000002',
+    'category_id', (select id from public.categories where name = 'Ocio'), 'amount_cents', 900, 'note', 'Familiar',
+    'spent_at', (pg_temp.today() - interval '1 month')::timestamp at time zone 'America/Lima',
+    'starts_subscription', true, 'timezone', 'America/Lima'),
+    '[{"counterparty_name":"Ana","amount_cents":300,"direction":"they_owe_me","is_settled":true},
+      {"counterparty_name":"Luis","amount_cents":600,"direction":"they_owe_me"}]');
+select pg_temp.ok(public.sync_subscriptions('America/Lima') = 1, 'cobro compartido registrado');
+select pg_temp.ok((select count(*) = 2 and sum(d.amount_cents) = 900 and not bool_or(d.is_settled)
+    from public.debts d join public.expenses e on e.id = d.expense_id
+    where e.note = 'Familiar' and e.id <> '10000000-0000-0000-0000-000000000002'), 'deudas repetidas y pendientes (100% permitido)');
+do $$ begin
+    perform public.save_expense(jsonb_build_object('category_id', (select id from public.categories where name = 'Ocio'),
+        'amount_cents', 100), '[{"counterparty_name":"A","amount_cents":60,"direction":"they_owe_me"},
+        {"counterparty_name":"B","amount_cents":60,"direction":"they_owe_me"}]');
+    raise exception 'FALLA: acepto deudas mayores al total';
+exception when check_violation then raise notice 'ok: rechaza deudas mayores al total'; end $$;
+
 -- Otro usuario
 select set_config('test.sid', :'sid', false);
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';

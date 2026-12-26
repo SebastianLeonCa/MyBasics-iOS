@@ -71,10 +71,9 @@ final class SharedFormTests: XCTestCase {
         vm.setAmountText("11")
         vm.hasDebt = true
         vm.debtDirection = .iOweThem
-        vm.debtPerson = "Roomie"
+        vm.setShareName("Roomie", for: vm.shares[0].id)
 
         XCTAssertTrue(vm.canSave, "no hace falta escribir otro monto")
-        XCTAssertEqual(vm.debtAmountCents, 1_100)
         let expense = try XCTUnwrap(vm.makeExpense())
         XCTAssertEqual(expense.amountCents, 1_100)
         XCTAssertEqual(expense.debts.first?.amountCents, 1_100)
@@ -86,7 +85,7 @@ final class SharedFormTests: XCTestCase {
         vm.setAmountText("22")
         vm.hasDebt = true
         XCTAssertEqual(vm.debtDirection, .theyOweMe)
-        XCTAssertEqual(vm.debtAmountCents, 1_100, "por defecto, la mitad")
+        XCTAssertEqual(vm.owedCents, 1_100, "por defecto, la mitad")
         XCTAssertEqual(vm.netAfterReimbursementCents, 1_100)
 
         vm.debtDirection = .iOweThem
