@@ -11,24 +11,15 @@ final class AddExpenseViewModel {
     private(set) var categories: [Category] = []
     var categoryId: UUID? {
         didSet {
-            // La categoría Suscripciones activa "Suscripción mensual"; al salir de ella se deshace.
+            // Solo la categoría Suscripciones puede ser mensual: se activa al elegirla y se quita al salir.
             guard categoryId != oldValue, !isSubscriptionCharge else { return }
-            if selectedCategory?.isSubscriptions == true {
-                if !startsSubscription {
-                    startsSubscription = true
-                    wasMarkedByCategory = true
-                }
-            } else if wasMarkedByCategory {
-                startsSubscription = false
-                wasMarkedByCategory = false
-            }
+            startsSubscription = canBeSubscription
         }
     }
     var kind: ExpenseKind = .variable
     var note = ""
     /// Este gasto será el primer cobro de una suscripción mensual.
     var startsSubscription = false
-    private var wasMarkedByCategory = false
     /// Al editar un cobro: llevar los cambios también a los próximos.
     var appliesToNextCharges = false
     var spentAt = Date.now
@@ -38,7 +29,9 @@ final class AddExpenseViewModel {
     var debtDirection: DebtDirection = .theyOweMe
     /// Con "Me debe": una o más personas. Con "Le debo" solo cuenta la primera (a quién le debes).
     /// Nunca está vacío.
-    private(set) var shares: [ShareDraft] = [ShareDraft(part: 2)]
+    private(set) var shares: [ShareDraft] = [ShareDraft(.part(2))]
+    /// El último monto que se tocó (nil = lo último fue el total).
+    private var lastEditedShareId: UUID?
 
     private(set) var isLoadingCategories = false
     /// Error al cargar las categorías (se muestra en la fila de chips con "Reintentar").
@@ -72,6 +65,8 @@ final class AddExpenseViewModel {
 
     // MARK: - Derivados
 
+    /// "Suscripción mensual" solo aplica a la categoría Suscripciones.
+    var canBeSubscription: Bool { selectedCategory?.isSubscriptions == true }
     var isSubscriptionCharge: Bool { editingExpense?.subscriptionId != nil }
     var chargeDay: Int { Calendar.app.component(.day, from: spentAt) }
 
@@ -120,6 +115,45 @@ final class AddExpenseViewModel {
         return max(amount - owedCents, 0)
     }
 
+    /// Lo máximo que puede deberte esta persona: el total menos lo que deben las demás (nil = aún no hay total).
+    func availableCents(for id: UUID?) -> Int? {
+        guard let amount = amountCents, amount > 0 else { return nil }
+        return max(amount - shares.filter { $0.id != id }.reduce(0) { $0 + (cents(for: $1) ?? 0) }, 0)
+    }
+
+    /// false = ese porcentaje, sumado a lo de las demás personas, supera el total.
+    func canUsePart(_ divisor: Int, for id: UUID) -> Bool {
+        let part = ShareDraft(.part(divisor))
+        if let available = availableCents(for: id) { return (cents(for: part) ?? 0) <= available }
+        // Sin total todavía: se comparan solo los porcentajes, sobre un total imaginario.
+        let total = 1_200_000
+        let others = shares.reduce(0) { sum, share in
+            guard share.id != id, case .part = share.amount else { return sum }
+            return sum + (share.cents(total: total, currency: currency) ?? 0)
+        }
+        return total / divisor <= total - others
+    }
+
+    /// El monto de esta persona no cabe en el total.
+    func isExceeding(_ share: ShareDraft) -> Bool {
+        guard shareProblem == .exceedsTotal else { return false }
+        // Se señala el último que se cambió; si fue el total, todos.
+        return lastEditedShareId == nil || lastEditedShareId == share.id
+    }
+
+    /// Persona cuyo monto no cabe, y cuánto es lo máximo para ella (para explicarlo).
+    var exceedingLimit: (name: String, cents: Int)? {
+        guard shareProblem == .exceedsTotal, let share = shares.first(where: { $0.id == lastEditedShareId }),
+              !share.trimmedName.isEmpty, let cents = availableCents(for: share.id) else { return nil }
+        return (share.trimmedName, cents)
+    }
+
+    /// Si lo que ya te deben cubre todo el gasto, no queda nada para otra persona.
+    var canAddPerson: Bool {
+        guard let amount = amountCents, amount > 0 else { return true }
+        return owedCents < amount
+    }
+
     enum ShareProblem { case missingPerson, missingAmount, exceedsTotal }
 
     /// Lo primero que falta corregir en "Compartido" (nil = todo bien).
@@ -139,7 +173,9 @@ final class AddExpenseViewModel {
     // MARK: - Acciones
 
     func setAmountText(_ text: String) {
-        amountText = CurrencyFormatter.sanitizeInput(text, currency: currency)
+        let clean = CurrencyFormatter.sanitizeInput(text, currency: currency)
+        if clean != amountText { lastEditedShareId = nil }
+        amountText = clean
     }
 
     func setShareName(_ name: String, for id: UUID) {
@@ -151,34 +187,30 @@ final class AddExpenseViewModel {
         guard let share = shares.first(where: { $0.id == id }), text != amountText(for: share) else { return }
         updateShare(id) {
             $0.amount = .typed(CurrencyFormatter.sanitizeInput(text, currency: currency))
-            $0.isAutomatic = false
         }
+        lastEditedShareId = id
     }
 
     func setSharePart(_ divisor: Int, for id: UUID) {
+        guard canUsePart(divisor, for: id) else { return }
         updateShare(id) {
             $0.amount = .part(divisor)
-            $0.isAutomatic = false
         }
+        lastEditedShareId = id
     }
 
+    /// La persona nueva empieza sin monto, y las demás conservan el suyo.
     @discardableResult
-    func addPerson() -> UUID {
-        let share = ShareDraft(part: shares.count + 2)
+    func addPerson() -> UUID? {
+        guard canAddPerson else { return nil }
+        let share = ShareDraft(.typed(""))
         shares.append(share)
-        splitEvenly()
         return share.id
     }
 
     func removePerson(_ id: UUID) {
         guard shares.count > 1 else { return }
         shares.removeAll { $0.id == id }
-        splitEvenly()
-    }
-
-    /// Partes iguales (contándote a ti) para quienes no tienen un monto elegido.
-    private func splitEvenly() {
-        for i in shares.indices where shares[i].isAutomatic { shares[i].amount = .part(shares.count + 1) }
     }
 
     private func updateShare(_ id: UUID, _ change: (inout ShareDraft) -> Void) {
@@ -231,7 +263,7 @@ final class AddExpenseViewModel {
             debts: debts,
             subscriptionId: editingExpense?.subscriptionId
         )
-        expense.startsSubscription = startsSubscription && !isSubscriptionCharge
+        expense.startsSubscription = startsSubscription && canBeSubscription && !isSubscriptionCharge
         return expense
     }
 }

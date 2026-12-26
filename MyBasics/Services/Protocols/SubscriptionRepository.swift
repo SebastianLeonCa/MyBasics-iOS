@@ -12,6 +12,8 @@ protocol SubscriptionRepository: AnyObject {
     func fetchCharges(subscriptionId: UUID) async throws -> [Expense]
     /// Cambia nombre, monto, tipo y categoría de los próximos cobros. Los anteriores no se tocan.
     func updateSubscription(_ subscription: Subscription) async throws
+    /// Quita de la lista las canceladas indicadas. Sus cobros se conservan como gastos normales.
+    func removeCancelledSubscriptions(ids: [UUID]) async throws
     /// Cancela o reactiva. Reactivar no cobra lo atrasado.
     func setSubscription(id: UUID, active: Bool) async throws
 }

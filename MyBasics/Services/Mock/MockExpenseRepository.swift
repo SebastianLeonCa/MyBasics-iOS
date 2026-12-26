@@ -106,6 +106,14 @@ final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
         subscriptions[i].shares = subscription.shares
     }
 
+    func removeCancelledSubscriptions(ids: [UUID]) async throws {
+        let removed = Set(subscriptions.filter { ids.contains($0.id) && !$0.isActive }.map(\.id))
+        subscriptions.removeAll { removed.contains($0.id) }
+        for i in expenses.indices where expenses[i].subscriptionId.map(removed.contains) == true {
+            expenses[i].subscriptionId = nil
+        }
+    }
+
     func setSubscription(id: UUID, active: Bool) async throws {
         let i = try subscriptionIndex(id)
         guard subscriptions[i].isActive != active else { return }

@@ -15,15 +15,12 @@ struct ShareDraft: Identifiable {
     let id: UUID
     var name = ""
     var amount: Amount
-    /// Nadie eligió el monto: se reparte en partes iguales al agregar o quitar personas.
-    var isAutomatic: Bool
     /// Compartido ya guardado (al editar): conserva su id, su estado de pago y sus centavos exactos.
     let original: Debt?
 
-    init(part divisor: Int) {
+    init(_ amount: Amount) {
         id = UUID()
-        amount = .part(divisor)
-        isAutomatic = true
+        self.amount = amount
         original = nil
     }
 
@@ -31,7 +28,6 @@ struct ShareDraft: Identifiable {
         id = debt.id
         name = debt.counterpartyName
         amount = .typed(CurrencyFormatter.inputString(fromCents: debt.amountCents, currency: currency))
-        isAutomatic = false
         original = debt
     }
 

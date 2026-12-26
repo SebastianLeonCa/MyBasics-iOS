@@ -14,23 +14,40 @@ final class MultiPersonTests: XCTestCase {
         return vm
     }
 
-    func testAddingPeopleSplitsEvenlyAndNeverExceedsTotal() throws {
+    func testNewPeopleStartEmptyAndNobodyElseChanges() throws {
         let vm = makeViewModel(total: "10")
-        vm.setShareName("Ana", for: vm.shares[0].id)
-        vm.setShareName("Luis", for: vm.addPerson())
-        XCTAssertEqual(vm.shares.map(\.amount), [.part(3), .part(3)])
-        XCTAssertEqual(vm.owedCents, 666)
-        XCTAssertEqual(vm.netAfterReimbursementCents, 334, "el centavo sobrante es tuyo")
+        let ana = vm.shares[0].id
+        vm.setShareName("Ana", for: ana)
+        vm.setSharePart(3, for: ana)
+        let luis = try XCTUnwrap(vm.addPerson())
+        vm.setShareName("Luis", for: luis)
+        vm.setSharePart(2, for: luis)
+        let eva = try XCTUnwrap(vm.addPerson())
+        XCTAssertEqual(vm.shares.map(\.amount), [.part(3), .part(2), .typed("")])
+
+        vm.setShareName("Eva", for: eva)
+        XCTAssertEqual(vm.shareProblem, .missingAmount, "hay que ponerle un monto")
+        XCTAssertFalse(vm.canUsePart(4, for: eva), "33% + 50% + 25% no cabe")
+        vm.setShareAmountText("1", for: eva)
+        XCTAssertNil(vm.shareProblem)
 
         let debts = try XCTUnwrap(vm.makeExpense()).debts
-        XCTAssertEqual(debts.map(\.counterpartyName), ["Ana", "Luis"])
-        XCTAssertEqual(debts.map(\.amountCents), [333, 333])
-        XCTAssertEqual(Set(debts.map(\.id)).count, 2)
+        XCTAssertEqual(debts.map(\.counterpartyName), ["Ana", "Luis", "Eva"])
+        XCTAssertEqual(debts.map(\.amountCents), [333, 500, 100])
 
-        vm.removePerson(vm.shares[1].id)
-        XCTAssertEqual(vm.owedCents, 500, "vuelve a la mitad")
-        vm.removePerson(vm.shares[0].id)
+        vm.removePerson(eva)
+        XCTAssertEqual(vm.shares.map(\.amount), [.part(3), .part(2)])
+        vm.removePerson(luis)
+        vm.removePerson(ana)
         XCTAssertEqual(vm.shares.count, 1, "siempre queda una persona")
+    }
+
+    func testThreeThirdsNeverExceedTheTotal() throws {
+        let vm = makeViewModel(total: "0.50")
+        vm.setSharePart(3, for: vm.shares[0].id)
+        for _ in 0..<2 { vm.setSharePart(3, for: try XCTUnwrap(vm.addPerson())) }
+        XCTAssertEqual(vm.owedCents, 48)
+        XCTAssertEqual(vm.netAfterReimbursementCents, 2, "lo que sobra al redondear es tuyo")
     }
 
     func testHundredPercentIsAllowedButNothingMore() {
@@ -41,18 +58,47 @@ final class MultiPersonTests: XCTestCase {
         XCTAssertEqual(vm.netAfterReimbursementCents, 0)
         XCTAssertTrue(vm.canSave)
 
-        let luis = vm.addPerson()
-        vm.setShareName("Luis", for: luis)
-        vm.setShareAmountText("0.01", for: luis)
-        XCTAssertEqual(vm.shareProblem, .exceedsTotal)
-        XCTAssertFalse(vm.canSave)
+        XCTAssertFalse(vm.canAddPerson)
+        XCTAssertNil(vm.addPerson(), "ya no queda nada que repartir")
+        XCTAssertEqual(vm.shares.count, 1)
     }
 
-    func testMixesPercentAndTypedAmounts() {
+    func testPercentsThatDontFitAreDisabled() throws {
+        let vm = makeViewModel(total: "20")
+        let ana = vm.shares[0].id
+        vm.setShareName("Ana", for: ana)
+        vm.setSharePart(4, for: ana)
+        let luis = try XCTUnwrap(vm.addPerson())
+        vm.setShareName("Luis", for: luis)
+
+        XCTAssertFalse(vm.canUsePart(1, for: luis), "100% no cabe con el 25% de Ana")
+        XCTAssertTrue(vm.canUsePart(2, for: luis))
+        vm.setSharePart(1, for: luis)
+        XCTAssertEqual(vm.shares[1].amount, .typed(""), "se ignora")
+
+        // Un monto escrito que no cabe: solo se marca ese, y se dice el máximo.
+        vm.setShareAmountText("16", for: luis)
+        XCTAssertFalse(vm.canSave)
+        XCTAssertEqual(vm.shares.map(vm.isExceeding), [false, true])
+        XCTAssertEqual(vm.exceedingLimit?.cents, 1_500)
+        vm.setShareAmountText("15", for: luis)
+        XCTAssertTrue(vm.canSave)
+
+        // Si lo que cambia es el total, se marcan todos.
+        vm.setAmountText("10")
+        XCTAssertEqual(vm.shares.map(vm.isExceeding), [true, true])
+
+        vm.setAmountText("")
+        vm.setSharePart(2, for: luis)
+        XCTAssertFalse(vm.canUsePart(1, for: ana), "también antes de escribir el total")
+        XCTAssertTrue(vm.canUsePart(2, for: ana))
+    }
+
+    func testMixesPercentAndTypedAmounts() throws {
         let vm = makeViewModel(total: "40")
         vm.setShareName("Ana", for: vm.shares[0].id)
         vm.setSharePart(4, for: vm.shares[0].id)
-        let luis = vm.addPerson()
+        let luis = try XCTUnwrap(vm.addPerson())
         XCTAssertEqual(vm.shareProblem, .missingPerson)
         vm.setShareName("Luis", for: luis)
         vm.setShareAmountText("", for: luis)

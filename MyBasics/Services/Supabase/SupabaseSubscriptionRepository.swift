@@ -45,6 +45,19 @@ final class SupabaseSubscriptionRepository: SubscriptionRepository {
         if updated.isEmpty { throw RepositoryError.notFound }
     }
 
+    func removeCancelledSubscriptions(ids: [UUID]) async throws {
+        guard !ids.isEmpty else { return }
+        let deleted: [IDRow] = try await client
+            .from("subscriptions")
+            .delete()
+            .in("id", values: ids)
+            .not("cancelled_at", operator: .is, value: "null")
+            .select("id")
+            .execute()
+            .value
+        if deleted.isEmpty { throw RepositoryError.notFound }
+    }
+
     func setSubscription(id: UUID, active: Bool) async throws {
         try await client
             .rpc("set_subscription_active", params: SetSubscriptionActiveParams(p_id: id, p_active: active))

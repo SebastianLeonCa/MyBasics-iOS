@@ -40,7 +40,6 @@ struct CategoryChipsView: View {
                 .padding(.vertical, 8)
                 .foregroundStyle(isSelected ? .white : .primary)
                 .background(isSelected ? color : Theme.surfaceRaised, in: Capsule())
-                .overlay(Capsule().strokeBorder(color.opacity(isSelected ? 0 : 0.5), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(category.displayName)
@@ -53,8 +52,8 @@ struct CategoryChipsView: View {
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .overlay(Capsule().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4])))
                 .foregroundStyle(Theme.accent)
+                .background(Theme.accentFill.opacity(0.2), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Nueva categoría")

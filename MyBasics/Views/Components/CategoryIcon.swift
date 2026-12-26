@@ -25,7 +25,9 @@ struct CategoryIcon: View {
                 Illustration(kind: kind)
                     .padding(size * 0.12)
                     .frame(width: size, height: size)
-                    .background(color.opacity(0.2), in: shape)
+                    // Pastel también en modo oscuro: un tono oscuro parecería un marco negro.
+                    .background(color.opacity(0.22), in: shape)
+                    .background(.white, in: shape)
             } else {
                 Image(systemName: icon)
                     .font(.system(size: size * 0.45, weight: .semibold))

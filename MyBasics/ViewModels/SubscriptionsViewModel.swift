@@ -60,6 +60,18 @@ final class SubscriptionsViewModel {
         await load()
     }
 
+    /// Quita canceladas de la lista; los gastos ya registrados no se tocan.
+    func removeCancelled(_ items: [Subscription]) async {
+        do {
+            try await repository.removeCancelledSubscriptions(ids: items.map(\.id))
+        } catch {
+            alert = UserFacingError(
+                error, title: String(localized: "No se pudo limpiar la lista"),
+                retry: { [weak self] in await self?.removeCancelled(items) })
+        }
+        await load()
+    }
+
     func reactivate(_ subscription: Subscription) async {
         do {
             try await repository.setSubscription(id: subscription.id, active: true)

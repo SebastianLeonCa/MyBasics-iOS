@@ -6,6 +6,7 @@ struct SubscriptionsView: View {
     @State private var selected: Subscription?
     @State private var pendingDelete: Subscription?
     @State private var showsCancelled = false
+    @State private var confirmingClear = false
     @Environment(\.currency) private var currency
     private let repository: any SubscriptionRepository
     private let expenses: any ExpenseRepository
@@ -42,8 +43,10 @@ struct SubscriptionsView: View {
                             Section {
                                 DisclosureGroup(isExpanded: $showsCancelled) {
                                     ForEach(viewModel.cancelled) { row($0) }
+                                    Button("Limpiar canceladas", role: .destructive) { confirmingClear = true }
+                                        .foregroundStyle(.red)
                                 } label: {
-                                    Text("Canceladas (\(viewModel.cancelled.count))")
+                                    Text("Canceladas")
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -73,6 +76,14 @@ struct SubscriptionsView: View {
                 Button("Cancelar", role: .cancel) {}
             } message: { item in
                 Text("\(item.displayName) no se cobrará más. Los cobros anteriores se conservan.")
+            }
+            .alert("¿Limpiar las canceladas?", isPresented: $confirmingClear) {
+                Button("Limpiar", role: .destructive) {
+                    Task { await viewModel.removeCancelled(viewModel.cancelled) }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("Se quitarán de esta lista. Los gastos que ya registraste se conservan.")
             }
             .sheet(item: $selected, onDismiss: { Task { await viewModel.load() } }) { item in
                 SubscriptionDetailView(
@@ -144,6 +155,10 @@ struct SubscriptionsView: View {
                 Button { pendingDelete = item } label: { Label("Eliminar", systemImage: "trash") }
                     .tint(.red)
             } else {
+                Button { Task { await viewModel.removeCancelled([item]) } } label: {
+                    Label("Quitar", systemImage: "trash")
+                }
+                .tint(.red)
                 Button { Task { await viewModel.reactivate(item) } } label: {
                     Label("Reactivar", systemImage: "arrow.clockwise")
                 }

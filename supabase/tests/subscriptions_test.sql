@@ -79,6 +79,18 @@ do $$ begin
     raise exception 'FALLA: acepto deudas mayores al total';
 exception when check_violation then raise notice 'ok: rechaza deudas mayores al total'; end $$;
 
+-- Limpiar canceladas
+select count(*) as antes from public.expenses \gset
+delete from public.subscriptions where name = 'Familiar';
+select pg_temp.ok(exists (select 1 from public.subscriptions where name = 'Familiar'), 'una activa no se puede borrar');
+select id as fid from public.subscriptions where name = 'Familiar' \gset
+select public.set_subscription_active(:'fid', false, 'America/Lima');
+delete from public.subscriptions where name = 'Familiar';
+select pg_temp.ok(not exists (select 1 from public.subscriptions where name = 'Familiar'), 'una cancelada si');
+select pg_temp.ok((select count(*) from public.expenses) = :antes, 'limpiar conserva los gastos');
+select pg_temp.ok(public.sync_subscriptions('America/Lima') = 0
+    and not exists (select 1 from public.subscriptions where name = 'Familiar'), 'lo limpiado no vuelve');
+
 -- Otro usuario
 select set_config('test.sid', :'sid', false);
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';

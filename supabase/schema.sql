@@ -54,7 +54,7 @@ create table if not exists public.debts (
 
 -- Suscripciones mensuales. Se crean al marcar un gasto como suscripción (save_expense) y
 -- sync_subscriptions registra cada cobro cuando llega su día.
--- Nunca se borran desde la app: "eliminar" = cancelled_at, así el historial queda intacto.
+-- "Eliminar" = cancelled_at. Las canceladas se pueden quitar de la lista; sus gastos se conservan.
 create table if not exists public.subscriptions (
     id             uuid primary key default gen_random_uuid(),
     user_id        uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -118,7 +118,8 @@ alter table public.debts      enable row level security;
 alter table public.subscriptions        enable row level security;
 alter table public.subscription_imports enable row level security;
 
--- subscriptions (sin política de borrado: se cancelan)
+-- subscriptions (solo se pueden borrar las ya canceladas; sus gastos quedan, sin el enlace)
+drop policy if exists "own rows: delete cancelled" on public.subscriptions;
 drop policy if exists "own rows: select" on public.subscriptions;
 drop policy if exists "own rows: insert" on public.subscriptions;
 drop policy if exists "own rows: update" on public.subscriptions;
@@ -135,6 +136,9 @@ create policy "own rows: update" on public.subscriptions for update to authentic
         (select auth.uid()) = user_id
         and exists (select 1 from public.categories c where c.id = category_id and c.user_id = (select auth.uid()))
     );
+
+create policy "own rows: delete cancelled" on public.subscriptions for delete to authenticated
+    using ((select auth.uid()) = user_id and cancelled_at is not null);
 
 -- subscription_imports
 drop policy if exists "own rows: select" on public.subscription_imports;

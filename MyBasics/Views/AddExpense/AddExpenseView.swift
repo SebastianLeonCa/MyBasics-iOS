@@ -48,7 +48,7 @@ struct AddExpenseView: View {
                         }
                     }
 
-                    subscriptionSection
+                    if viewModel.canBeSubscription || viewModel.isSubscriptionCharge { subscriptionSection }
 
                     Section {
                         PillPicker(options: ExpenseKind.allCases, selection: $viewModel.kind, title: \.displayName)
@@ -164,6 +164,8 @@ struct AddExpenseView: View {
                         Label("Agregar persona", systemImage: "plus")
                     }
                     .buttonStyle(.borderless)
+                    .disabled(!viewModel.canAddPerson)
+                    .opacity(viewModel.canAddPerson ? 1 : 0.35)
 
                     if let share = viewModel.netAfterReimbursementCents {
                         LabeledContent("Tu parte") {
@@ -185,7 +187,12 @@ struct AddExpenseView: View {
                     switch problem {
                     case .missingPerson: Text("Escribe el nombre de cada persona.")
                     case .missingAmount: Text("Cada persona debe tener un monto mayor que 0.")
-                    case .exceedsTotal: Text("Lo que te deben no puede superar el total del gasto.")
+                    case .exceedsTotal:
+                        if let limit = viewModel.exceedingLimit {
+                            Text("Lo que te deben supera el total. Lo máximo para \(limit.name) es \(CurrencyFormatter.string(fromCents: limit.cents, currency: viewModel.currency)).")
+                        } else {
+                            Text("Lo que te deben no puede superar el total del gasto.")
+                        }
                     }
                 }
                 .foregroundStyle(Theme.negative)
@@ -238,6 +245,8 @@ struct AddExpenseView: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize()
                 .focused($focusedField, equals: .share(share.id))
+                .foregroundStyle(viewModel.isExceeding(share) ? Theme.negative : .primary)
+                .fontWeight(viewModel.isExceeding(share) ? .semibold : .regular)
                 .accessibilityLabel("Monto que te debe")
 
                 if viewModel.shares.count > 1 {
@@ -254,6 +263,7 @@ struct AddExpenseView: View {
             HStack(spacing: 8) {
                 ForEach(ShareDraft.presets, id: \.divisor) { preset in
                     let isSelected = share.amount == .part(preset.divisor)
+                    let isAvailable = viewModel.canUsePart(preset.divisor, for: share.id)
                     Button {
                         withAnimation(.snappy) { viewModel.setSharePart(preset.divisor, for: share.id) }
                     } label: {
@@ -263,8 +273,10 @@ struct AddExpenseView: View {
                             .foregroundStyle(isSelected ? Theme.onAccent : Theme.textSecondary)
                             .background(isSelected ? Theme.accentFill : Theme.surfaceRaised, in: Capsule())
                             .contentShape(Capsule())
+                            .opacity(isAvailable || isSelected ? 1 : 0.35)
                     }
                     .buttonStyle(.borderless)
+                    .disabled(!isAvailable)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }

@@ -88,6 +88,24 @@ final class SubscriptionScreensTests: XCTestCase {
         XCTAssertNil(vm.alert)
     }
 
+    func testClearCancelledKeepsExpensesAndActiveOnes() async throws {
+        let (home, repo, id) = try await makeHome()
+        let now = self.now
+        let vm = SubscriptionsViewModel(repository: repo, expenses: repo, now: { now })
+        await vm.load()
+        await vm.removeCancelled(vm.active)
+        XCTAssertEqual(vm.active.map(\.id), [id], "una activa no se quita")
+
+        await vm.cancel(vm.active[0])
+        await vm.removeCancelled(vm.cancelled)
+        XCTAssertTrue(vm.subscriptions.isEmpty)
+        XCTAssertNil(vm.alert)
+        let all = try await repo.fetchExpenses(in: everything)
+        XCTAssertEqual(all.count, 3)
+        await home.load()
+        XCTAssertFalse(home.isActiveSubscriptionCharge(home.expenses[0]))
+    }
+
     func testDetailEditsFutureChargesAndDeletesOne() async throws {
         let (_, repo, _) = try await makeHome()
         let item = try await repo.fetchSubscriptions()[0]

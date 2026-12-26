@@ -223,10 +223,12 @@ final class AmountInputTests: XCTestCase {
         XCTAssertEqual(vm.kind, .variable)
         XCTAssertTrue(vm.startsSubscription)
         vm.categoryId = vm.categories.first { !$0.isSubscriptions }?.id
-        XCTAssertFalse(vm.startsSubscription, "se deshace si solo la activó la categoría")
+        XCTAssertFalse(vm.startsSubscription, "solo Suscripciones puede ser mensual")
 
-        vm.startsSubscription = true   // a mano, en cualquier categoría
         vm.setAmountText("10")
+        vm.startsSubscription = true
+        XCTAssertEqual(vm.makeExpense()?.startsSubscription, false)
+        vm.categoryId = vm.categories.first(where: \.isSubscriptions)?.id
         XCTAssertEqual(vm.makeExpense()?.startsSubscription, true)
     }
 }
