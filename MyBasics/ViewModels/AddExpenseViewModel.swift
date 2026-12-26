@@ -11,12 +11,26 @@ final class AddExpenseViewModel {
     private(set) var categories: [Category] = []
     var categoryId: UUID? {
         didSet {
-            // Una suscripción es un gasto fijo por naturaleza.
-            if categoryId != oldValue, selectedCategory?.isSubscriptions == true { kind = .fixed }
+            // La categoría Suscripciones activa "Suscripción mensual"; al salir de ella se deshace.
+            guard categoryId != oldValue, !isSubscriptionCharge else { return }
+            if selectedCategory?.isSubscriptions == true {
+                if !startsSubscription {
+                    startsSubscription = true
+                    wasMarkedByCategory = true
+                }
+            } else if wasMarkedByCategory {
+                startsSubscription = false
+                wasMarkedByCategory = false
+            }
         }
     }
     var kind: ExpenseKind = .variable
     var note = ""
+    /// Este gasto será el primer cobro de una suscripción mensual.
+    var startsSubscription = false
+    private var wasMarkedByCategory = false
+    /// Al editar un cobro: llevar los cambios también a los próximos.
+    var appliesToNextCharges = false
     var spentAt = Date.now
 
     // Gasto compartido (sección plegable: abierta = alguien me debe o yo le debo una parte)
@@ -48,6 +62,8 @@ final class AddExpenseViewModel {
             kind = expense.kind
             note = expense.note ?? ""
             spentAt = expense.spentAt
+            // Corregir un cobro antiguo no debería cambiar lo que se cobra hoy.
+            appliesToNextCharges = expense.subscriptionId != nil && expense.spentAt.isSameMonth(as: .now)
             if let debt = expense.debts.first {
                 hasDebt = true
                 debtPerson = debt.counterpartyName
@@ -58,6 +74,20 @@ final class AddExpenseViewModel {
     }
 
     // MARK: - Derivados
+
+    var isSubscriptionCharge: Bool { editingExpense?.subscriptionId != nil }
+    var chargeDay: Int { Calendar.app.component(.day, from: spentAt) }
+
+    /// Cobros que se agregarán de inmediato si la fecha elegida es de meses anteriores.
+    func overdueCharges(now: Date = .now) -> Int {
+        var count = 0
+        var next = SubscriptionSchedule.nextCharge(after: spentAt, day: chargeDay)
+        while next <= now {
+            count += 1
+            next = SubscriptionSchedule.nextCharge(after: next, day: chargeDay)
+        }
+        return count
+    }
 
     var isEditing: Bool { editingExpense != nil }
     var title: String { isEditing ? String(localized: "Editar gasto") : String(localized: "Nuevo gasto") }
@@ -161,7 +191,7 @@ final class AddExpenseViewModel {
         }
 
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return Expense(
+        var expense = Expense(
             id: editingExpense?.id ?? UUID(),
             categoryId: categoryId,
             amountCents: amount,
@@ -169,7 +199,10 @@ final class AddExpenseViewModel {
             note: trimmedNote.isEmpty ? nil : trimmedNote,
             spentAt: spentAt,
             category: categories.first { $0.id == categoryId } ?? editingExpense?.category,
-            debts: debts
+            debts: debts,
+            subscriptionId: editingExpense?.subscriptionId
         )
+        expense.startsSubscription = startsSubscription && !isSubscriptionCharge
+        return expense
     }
 }

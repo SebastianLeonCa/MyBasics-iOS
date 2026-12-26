@@ -90,8 +90,16 @@ final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
             .sorted { $0.nextChargeOn < $1.nextChargeOn }
     }
 
+    func fetchCharges(subscriptionId: UUID) async throws -> [Expense] {
+        expenses
+            .filter { $0.subscriptionId == subscriptionId }
+            .map(withCategory)
+            .sorted { $0.spentAt > $1.spentAt }
+    }
+
     func updateSubscription(_ subscription: Subscription) async throws {
         let i = try subscriptionIndex(subscription.id)
+        subscriptions[i].categoryId = subscription.categoryId
         subscriptions[i].name = subscription.name
         subscriptions[i].amountCents = subscription.amountCents
         subscriptions[i].kind = subscription.kind
@@ -127,7 +135,7 @@ final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
         guard !didImport else { return }
         didImport = true
         let activeSince = Calendar.app.date(
-            byAdding: .day, value: -SubscriptionAnalytics.activeWindowDays, to: now()) ?? now()
+            byAdding: .day, value: -SubscriptionSchedule.importActiveWindowDays, to: now()) ?? now()
         let old = expenses.indices.filter {
             expenses[$0].subscriptionId == nil && withCategory(expenses[$0]).category?.isSubscriptions == true
         }

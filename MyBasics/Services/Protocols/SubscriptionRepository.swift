@@ -8,7 +8,9 @@ protocol SubscriptionRepository: AnyObject {
     func syncSubscriptions() async throws -> Int
     /// Todas, activas y canceladas.
     func fetchSubscriptions() async throws -> [Subscription]
-    /// Cambia nombre, monto y tipo de los próximos cobros. Los anteriores no se tocan.
+    /// Cobros de una suscripción, el más reciente primero.
+    func fetchCharges(subscriptionId: UUID) async throws -> [Expense]
+    /// Cambia nombre, monto, tipo y categoría de los próximos cobros. Los anteriores no se tocan.
     func updateSubscription(_ subscription: Subscription) async throws
     /// Cancela o reactiva. Reactivar no cobra lo atrasado.
     func setSubscription(id: UUID, active: Bool) async throws

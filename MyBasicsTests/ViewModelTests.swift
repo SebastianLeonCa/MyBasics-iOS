@@ -213,14 +213,21 @@ final class AmountInputTests: XCTestCase {
         XCTAssertEqual(vm.amountCents, 1_234)
     }
 
-    func testChoosingSubscriptionsMakesExpenseFixed() async {
+    func testChoosingSubscriptionsMarksItMonthlyAndKeepsVariable() async {
         let vm = AddExpenseViewModel(
             categoryRepository: MockCategoryRepository(),
             currency: "USD")
         await vm.loadCategories()
         XCTAssertEqual(vm.kind, .variable)
         vm.categoryId = vm.categories.first(where: \.isSubscriptions)?.id
-        XCTAssertEqual(vm.kind, .fixed)
+        XCTAssertEqual(vm.kind, .variable)
+        XCTAssertTrue(vm.startsSubscription)
+        vm.categoryId = vm.categories.first { !$0.isSubscriptions }?.id
+        XCTAssertFalse(vm.startsSubscription, "se deshace si solo la activó la categoría")
+
+        vm.startsSubscription = true   // a mano, en cualquier categoría
+        vm.setAmountText("10")
+        XCTAssertEqual(vm.makeExpense()?.startsSubscription, true)
     }
 }
 

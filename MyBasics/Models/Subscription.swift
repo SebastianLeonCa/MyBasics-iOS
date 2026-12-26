@@ -82,6 +82,9 @@ nonisolated extension Subscription: Decodable {
 
 /// Fechas de cobro. Misma regla que `next_charge_date` en supabase/schema.sql.
 nonisolated enum SubscriptionSchedule {
+    /// Al convertir gastos antiguos: con un cobro en estos días, la suscripción queda activa.
+    static let importActiveWindowDays = 35
+
     /// El día `day` del mes siguiente a `date`, o el último día si ese mes es más corto.
     static func nextCharge(after date: Date, day: Int, calendar: Calendar = .app) -> Date {
         let month = date.addingMonths(1, calendar: calendar)

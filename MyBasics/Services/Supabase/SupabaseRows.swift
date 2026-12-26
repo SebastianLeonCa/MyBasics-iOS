@@ -100,20 +100,23 @@ nonisolated struct SetSubscriptionActiveParams: Encodable, Sendable {
 }
 
 nonisolated struct SubscriptionUpdatePayload: Encodable, Sendable {
+    let category_id: UUID
     let name: String?
     let amount_cents: Int
     let kind: String
 
     init(_ s: Subscription) {
+        category_id = s.categoryId
         name = s.name
         amount_cents = s.amountCents
         kind = s.kind.rawValue
     }
 
-    private enum CodingKeys: String, CodingKey { case name, amount_cents, kind }
+    private enum CodingKeys: String, CodingKey { case category_id, name, amount_cents, kind }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(category_id, forKey: .category_id)
         try c.encode(name, forKey: .name)   // null explícito: permite borrar el nombre
         try c.encode(amount_cents, forKey: .amount_cents)
         try c.encode(kind, forKey: .kind)

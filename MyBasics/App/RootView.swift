@@ -43,6 +43,7 @@ struct RootView: View {
 /// La app con sesión iniciada: pestañas personalizadas + hoja de nuevo/editar gasto.
 struct SignedInView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.scenePhase) private var scenePhase
     @State private var homeViewModel: HomeViewModel
     @State private var tab: AppTab = .home
     @State private var editor: ExpenseEditorRoute?
@@ -51,6 +52,7 @@ struct SignedInView: View {
         let auth = environment.authService
         _homeViewModel = State(initialValue: HomeViewModel(
             repository: environment.expenseRepository,
+            subscriptions: environment.subscriptionRepository,
             cache: environment.expenseCache,
             userId: { auth.currentUserId }))
         #if DEBUG
@@ -78,7 +80,7 @@ struct SignedInView: View {
             case .shared:
                 SharedView(repository: env.expenseRepository)
             case .subscriptions:
-                SubscriptionsView(repository: env.expenseRepository)
+                SubscriptionsView(repository: env.subscriptionRepository, expenses: env.expenseRepository)
             case .settings:
                 SettingsView()
             }
@@ -88,6 +90,9 @@ struct SignedInView: View {
                 editor = ExpenseEditorRoute(expense: nil)
             }
         }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await homeViewModel.syncSubscriptions() }
+        }
         .sheet(item: $editor) { route in
             AddExpenseView(
                 viewModel: AddExpenseViewModel(
@@ -95,9 +100,12 @@ struct SignedInView: View {
                     categoryRepository: env.categoryRepository,
                     currency: env.currency
                 ),
-                onSubmit: { expense in
+                onSubmit: { expense, appliesToNextCharges in
                     // Guardado optimista: Inicio lo muestra ya y revierte si el servidor falla.
-                    Task { await homeViewModel.save(expense, isNew: route.expense == nil) }
+                    Task { 
+                        await homeViewModel.save(
+                            expense, isNew: route.expense == nil, appliesToNextCharges: appliesToNextCharges)
+                    }
                     // Las otras pestañas recargan al abrirse; si estás en una, volvemos a Inicio.
                     if tab != .home && route.expense == nil { tab = .home }
                 }

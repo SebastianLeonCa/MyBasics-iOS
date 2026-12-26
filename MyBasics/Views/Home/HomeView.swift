@@ -67,22 +67,16 @@ struct HomeView: View {
             .themedScreen()
             .toolbar(.hidden, for: .navigationBar)
             .task(id: viewModel.month) { await viewModel.load() }
-            .refreshable { await viewModel.load() }
+            .refreshable {
+                await viewModel.syncSubscriptions()
+                await viewModel.load()
+            }
             .sensoryFeedback(.success, trigger: viewModel.savedFeedback)
             .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.deletedFeedback)
             .sensoryFeedback(.error, trigger: viewModel.errorFeedback)
             .sensoryFeedback(.selection, trigger: viewModel.selectedCategoryId)
-            .alert(
-                "¿Eliminar este gasto?",
-                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                presenting: pendingDelete
-            ) { expense in
-                Button("Eliminar", role: .destructive) {
-                    Task { await viewModel.delete(expense) }
-                }
-                Button("Cancelar", role: .cancel) {}
-            } message: { expense in
-                Text("\(expense.displayTitle) · \(CurrencyFormatter.string(fromCents: expense.netAmountCents, currency: currency))")
+            .deleteChargeAlert($pendingDelete, isSubscriptionActive: viewModel.isActiveSubscriptionCharge) { expense, cancelling in
+                Task { await viewModel.delete(expense, cancelling: cancelling) }
             }
             .errorAlert($viewModel.alert)
         }

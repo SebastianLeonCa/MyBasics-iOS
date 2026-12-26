@@ -3,6 +3,7 @@ import SwiftUI
 @Observable
 final class HomeViewModel {
     private let repository: any ExpenseRepository
+    private let subscriptions: (any SubscriptionRepository)?
     private let cache: (any ExpenseCache)?
     /// Usuario actual, para guardar la caché por cuenta.
     private let userId: () -> UUID?
@@ -16,6 +17,9 @@ final class HomeViewModel {
     /// Categoría resaltada en el gráfico (nil = ninguna).
     private(set) var selectedCategoryId: UUID?
     private(set) var expenses: [Expense] = []
+    /// Para saber, al borrar un cobro, si tiene sentido preguntar por los próximos.
+    private(set) var activeSubscriptionIds: Set<UUID> = []
+    private var hasSynced = false
     private(set) var isLoading = false
     /// true cuando ya se cargó el mes actual al menos una vez.
     private(set) var hasLoaded = false
@@ -33,11 +37,13 @@ final class HomeViewModel {
 
     init(
         repository: any ExpenseRepository,
+        subscriptions: (any SubscriptionRepository)? = nil,
         cache: (any ExpenseCache)? = nil,
         userId: @escaping () -> UUID? = { nil },
         now: @escaping () -> Date = { .now }
     ) {
         self.repository = repository
+        self.subscriptions = subscriptions
         self.cache = cache
         self.userId = userId
         self.now = now
@@ -85,9 +91,46 @@ final class HomeViewModel {
         }
     }
 
+    // MARK: - Suscripciones
+
+    func isActiveSubscriptionCharge(_ expense: Expense) -> Bool {
+        expense.subscriptionId.map(activeSubscriptionIds.contains) ?? false
+    }
+
+    /// Registra los cobros vencidos. Se llama al abrir la app y al volver a ella.
+    /// Si falla (p. ej. sin conexión) no avisa: `load` ya lo hace, y se reintenta la próxima vez.
+    func syncSubscriptions() async {
+        guard let subscriptions, let added = try? await subscriptions.syncSubscriptions() else { return }
+        // La primera vez también pudo enlazar gastos antiguos: hay que releerlos.
+        if added > 0 || !hasSynced { await load() }
+        hasSynced = true
+    }
+
+    private func refreshActiveSubscriptions() async {
+        guard let list = try? await subscriptions?.fetchSubscriptions() else { return }
+        activeSubscriptionIds = Set(list.filter(\.isActive).map(\.id))
+    }
+
+    /// Lleva a la suscripción solo los campos que cambiaron en este cobro.
+    private func applyChanges(from old: Expense, to new: Expense) async throws {
+        guard let subscriptions, let id = new.subscriptionId,
+              var target = try await subscriptions.fetchSubscriptions().first(where: { $0.id == id }) else { return }
+        let original = target
+        if old.amountCents != new.amountCents { target.amountCents = new.amountCents }
+        if old.kind != new.kind { target.kind = new.kind }
+        if old.note != new.note { target.name = new.note }
+        if old.categoryId != new.categoryId { target.categoryId = new.categoryId }
+        if target != original { try await subscriptions.updateSubscription(target) }
+    }
+
     // MARK: - Datos
 
     func load() async {
+        await loadExpenses()
+        await refreshActiveSubscriptions()
+    }
+
+    private func loadExpenses() async {
         let requested = month
         // Abrir rápido: si hay caché de este mes, se muestra ya y luego se refresca.
         if !hasLoaded, let cached = cachedExpenses(for: requested) {
@@ -142,14 +185,21 @@ final class HomeViewModel {
     }
 
     /// Guardado optimista: se ve al instante; si el servidor falla, se revierte y se ofrece reintentar.
-    func save(_ expense: Expense, isNew: Bool) async {
+    /// `appliesToNextCharges`: los cambios de este cobro pasan también a su suscripción.
+    func save(_ expense: Expense, isNew: Bool, appliesToNextCharges: Bool = false) async {
         let previous = expenses.first { $0.id == expense.id }
         applyLocally(expense)
         savedFeedback += 1
         do {
             let saved = isNew ? try await repository.create(expense) : try await repository.update(expense)
+            // Antes de mostrarlo como guardado: si esto falla, "Reintentar" repite todo.
+            if appliesToNextCharges, let previous { try await applyChanges(from: previous, to: expense) }
             applyLocally(saved)   // versión del servidor (con la categoría embebida)
             storeCache()
+            if expense.startsSubscription {
+                await syncSubscriptions()   // cobros pendientes si la fecha era de meses atrás
+                await refreshActiveSubscriptions()
+            }
         } catch {
             Motion.animate {
                 expenses.removeAll { $0.id == expense.id }
@@ -159,18 +209,24 @@ final class HomeViewModel {
             alert = UserFacingError(
                 error,
                 title: String(localized: "No se pudo guardar el gasto"),
-                retry: { [weak self] in await self?.save(expense, isNew: isNew) })
+                retry: { [weak self] in 
+                    await self?.save(expense, isNew: isNew, appliesToNextCharges: appliesToNextCharges)
+                })
         }
     }
 
-    /// Eliminación optimista con rollback.
-    func delete(_ expense: Expense) async {
+    /// Eliminación optimista con rollback. `cancelling`: detiene también los próximos cobros.
+    func delete(_ expense: Expense, cancelling: Bool = false) async {
         Motion.animate {
             expenses.removeAll { $0.id == expense.id }
             if selectedTotal == nil { selectedCategoryId = nil }
         }
         deletedFeedback += 1
         do {
+            if cancelling, let id = expense.subscriptionId {
+                try await subscriptions?.setSubscription(id: id, active: false)
+                activeSubscriptionIds.remove(id)
+            }
             try await repository.delete(id: expense.id)
             storeCache()
         } catch {
@@ -179,7 +235,7 @@ final class HomeViewModel {
             alert = UserFacingError(
                 error,
                 title: String(localized: "No se pudo eliminar el gasto"),
-                retry: { [weak self] in await self?.delete(expense) })
+                retry: { [weak self] in await self?.delete(expense, cancelling: cancelling) })
         }
     }
 

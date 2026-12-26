@@ -1,41 +1,6 @@
 import XCTest
 @testable import MyBasics
 
-final class SubscriptionAnalyticsTests: XCTestCase {
-    private typealias F = Fixtures
-    private let subs = MyBasics.Category(name: MyBasics.Category.subscriptionsName, colorHex: "#5E60CE",
-                                         icon: "repeat", isDefault: true)
-
-    func testGroupsByNameAndDetectsActive() {
-        let now = F.date(2026, 10, 14, 15)
-        let expenses = [
-            F.expense(subs, units: 15, kind: .fixed, at: F.date(2026, 10, 5), note: "Netflix"),
-            F.expense(subs, units: 15, kind: .fixed, at: F.date(2026, 9, 5), note: "netflix "),
-            F.expense(subs, units: 14, kind: .fixed, at: F.date(2026, 8, 8), note: "Disney+"),
-            F.expense(subs, units: 3, kind: .fixed, at: F.date(2026, 9, 12), note: "iCloud+"),
-            F.expense(Fixtures.food, units: 99, at: F.date(2026, 10, 1), note: "Netflix"),   // otra categoría
-        ]
-
-        let summaries = SubscriptionAnalytics.summaries(from: expenses, now: now, calendar: F.calendar)
-
-        XCTAssertEqual(summaries.map(\.name), ["Netflix", "iCloud+", "Disney+"])
-        XCTAssertEqual(summaries.map(\.isActive), [true, true, false])
-        XCTAssertEqual(summaries[0].chargeCount, 2)
-        XCTAssertEqual(summaries[0].nextChargeAt, F.date(2026, 11, 5))
-        XCTAssertEqual(SubscriptionAnalytics.monthlyActiveTotal(summaries), 1_800)
-    }
-
-    func testMockDataHasActiveAndCancelledSubscriptions() {
-        let now = F.date(2026, 10, 14, 15)
-        let expenses = MockData.expenses(categories: MyBasics.Category.defaults, now: now)
-        let summaries = SubscriptionAnalytics.summaries(from: expenses, now: now)
-        // Las descripciones de ejemplo se traducen según el idioma del simulador.
-        let l = { (key: String) in String(localized: String.LocalizationValue(key)) }
-        XCTAssertEqual(Set(summaries.filter(\.isActive).map(\.name)), [l("Streaming"), l("Música"), l("Nube")])
-        XCTAssertEqual(summaries.filter { !$0.isActive }.map(\.name), [l("Revista digital")])
-    }
-}
-
 final class SharedBalancesTests: XCTestCase {
     private typealias F = Fixtures
 

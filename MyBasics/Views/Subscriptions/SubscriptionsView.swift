@@ -1,47 +1,36 @@
 import SwiftUI
 
-/// Suscripciones deducidas de los gastos de la categoría Suscripciones.
-/// Activa = tuvo un cobro en los últimos 35 días.
+/// Suscripciones mensuales. Se crean al marcar un gasto como suscripción y se cobran solas.
 struct SubscriptionsView: View {
     @State private var viewModel: SubscriptionsViewModel
+    @State private var selected: Subscription?
+    @State private var pendingDelete: Subscription?
+    @State private var showsCancelled = false
     @Environment(\.currency) private var currency
+    private let repository: any SubscriptionRepository
+    private let expenses: any ExpenseRepository
 
-    init(repository: any ExpenseRepository) {
-        _viewModel = State(initialValue: SubscriptionsViewModel(repository: repository))
+    init(repository: any SubscriptionRepository, expenses: any ExpenseRepository) {
+        self.repository = repository
+        self.expenses = expenses
+        _viewModel = State(initialValue: SubscriptionsViewModel(repository: repository, expenses: expenses))
     }
 
     var body: some View {
         NavigationStack {
             List {
                 Group {
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Gasto mensual en suscripciones")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text(CurrencyFormatter.string(
-                                fromCents: viewModel.monthlyTotalCents,
-                                currency: currency))
-                                .font(Theme.amount(.largeTitle))
-                                .foregroundStyle(Theme.accent)
-                                .contentTransition(.numericText())
-                            Text("\(viewModel.active.count) activas")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 4)
-                        .accessibilityElement(children: .combine)
-                    }
+                    summarySection
 
                     if let loadError = viewModel.loadError {
                         LoadErrorView(message: loadError) { await viewModel.load() }
                     } else if !viewModel.hasLoaded {
                         Section { SkeletonRows(count: 3) }
-                    } else if viewModel.summaries.isEmpty {
+                    } else if viewModel.subscriptions.isEmpty {
                         ContentUnavailableView(
                             "Sin suscripciones",
                             systemImage: "repeat.circle",
-                            description: Text("Registra un gasto en la categoría Suscripciones (por ejemplo, Netflix) y aparecerá aquí.")
+                            description: Text("Al agregar un gasto, activa \"Suscripción mensual\" y aparecerá aquí.")
                         )
                     } else {
                         if !viewModel.active.isEmpty {
@@ -49,13 +38,14 @@ struct SubscriptionsView: View {
                                 ForEach(viewModel.active) { row($0) }
                             }
                         }
-                        if !viewModel.inactive.isEmpty {
+                        if !viewModel.cancelled.isEmpty {
                             Section {
-                                ForEach(viewModel.inactive) { row($0) }
-                            } header: {
-                                Text("Inactivas")
-                            } footer: {
-                                Text("Sin cobros en los últimos \(SubscriptionAnalytics.activeWindowDays) días.")
+                                DisclosureGroup(isExpanded: $showsCancelled) {
+                                    ForEach(viewModel.cancelled) { row($0) }
+                                } label: {
+                                    Text("Canceladas (\(viewModel.cancelled.count))")
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -66,39 +56,100 @@ struct SubscriptionsView: View {
             .themedScreen()
             .task { await viewModel.load() }
             .refreshable { await viewModel.load() }
-
+            .errorAlert($viewModel.alert)
+            .alert(
+                "¿Eliminar esta suscripción?",
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                presenting: pendingDelete
+            ) { item in
+                Button("Eliminar suscripción", role: .destructive) {
+                    Task { await viewModel.cancel(item) }
+                }
+                if let charge = viewModel.chargesThisMonth[item.id] {
+                    Button("Eliminar también el cobro de este mes", role: .destructive) {
+                        Task { await viewModel.cancel(item, deleting: charge) }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: { item in
+                Text("\(item.displayName) no se cobrará más. Los cobros anteriores se conservan.")
+            }
+            .sheet(item: $selected, onDismiss: { Task { await viewModel.load() } }) { item in
+                SubscriptionDetailView(
+                    viewModel: SubscriptionDetailViewModel(
+                        subscription: item, repository: repository, expenses: expenses, currency: currency),
+                    onDelete: {
+                        selected = nil
+                        // La alerta espera a que la hoja termine de cerrarse.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(500))
+                            pendingDelete = item
+                        }
+                    },
+                    onReactivate: {
+                        selected = nil
+                        Task { await viewModel.reactivate(item) }
+                    })
+            }
         }
     }
 
-    private func row(_ item: SubscriptionSummary) -> some View {
-        HStack(spacing: 12) {
-            CategoryIcon(icon: item.icon, colorHex: item.colorHex, size: 32)
-                .opacity(item.isActive ? 1 : 0.4)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.name)
-                    .font(.body)
-                Group {
+    private var summarySection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Gasto mensual en suscripciones")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(CurrencyFormatter.string(fromCents: viewModel.monthlyTotalCents, currency: currency))
+                    .font(Theme.amount(.largeTitle))
+                    .foregroundStyle(Theme.accent)
+                    .contentTransition(.numericText())
+                Text("\(viewModel.active.count) activas")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func row(_ item: Subscription) -> some View {
+        Button { selected = item } label: {
+            HStack(spacing: 12) {
+                CategoryIcon(
+                    icon: item.category?.icon ?? "repeat", colorHex: item.category?.colorHex ?? "#5E60CE", size: 32)
+                    .opacity(item.isActive ? 1 : 0.4)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: item.displayName)
+                        .lineLimit(1)
                     if item.isActive {
-                        Text("Próximo cobro ≈ \(item.nextChargeAt.formatted(.dateTime.day().month(.abbreviated)))")
-                    } else {
-                        Text("Último cobro: \(item.lastChargeAt.formatted(.dateTime.day().month(.abbreviated)))")
+                        Text("Próximo cobro: \(item.nextChargeOn.formatted(.dateTime.day().month(.abbreviated)))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(CurrencyFormatter.string(fromCents: item.lastAmountCents, currency: currency))
-                    .font(Theme.amount(.body, weight: .semibold))
-                    .foregroundStyle(item.isActive ? .primary : .secondary)
-                if item.isActive {
-                    Text("al mes")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(CurrencyFormatter.string(fromCents: item.amountCents, currency: currency))
+                        .font(Theme.amount(.body, weight: .semibold))
+                        .foregroundStyle(item.isActive ? .primary : .secondary)
+                    if item.isActive { KindBadge(kind: item.kind) }
                 }
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if item.isActive {
+                Button { pendingDelete = item } label: { Label("Eliminar", systemImage: "trash") }
+                    .tint(.red)
+            } else {
+                Button { Task { await viewModel.reactivate(item) } } label: {
+                    Label("Reactivar", systemImage: "arrow.clockwise")
+                }
+                .tint(.blue)
+            }
+        }
     }
 }

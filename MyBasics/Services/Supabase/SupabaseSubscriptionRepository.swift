@@ -24,6 +24,16 @@ final class SupabaseSubscriptionRepository: SubscriptionRepository {
             .value
     }
 
+    func fetchCharges(subscriptionId: UUID) async throws -> [Expense] {
+        try await client
+            .from("expenses")
+            .select(SupabaseQuery.expenseColumns)
+            .eq("subscription_id", value: subscriptionId)
+            .order("spent_at", ascending: false)
+            .execute()
+            .value
+    }
+
     func updateSubscription(_ subscription: Subscription) async throws {
         let updated: [IDRow] = try await client
             .from("subscriptions")

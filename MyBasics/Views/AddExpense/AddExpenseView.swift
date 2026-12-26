@@ -5,7 +5,7 @@ import SwiftUI
 struct AddExpenseView: View {
     @State private var viewModel: AddExpenseViewModel
     /// Recibe el gasto armado; quien lo presenta lo guarda (de forma optimista).
-    let onSubmit: (Expense) -> Void
+    let onSubmit: (_ expense: Expense, _ appliesToNextCharges: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedField: Field?
@@ -13,7 +13,7 @@ struct AddExpenseView: View {
 
     private enum Field { case amount, note, debtPerson, debtAmount }
 
-    init(viewModel: AddExpenseViewModel, onSubmit: @escaping (Expense) -> Void) {
+    init(viewModel: AddExpenseViewModel, onSubmit: @escaping (Expense, Bool) -> Void) {
         _viewModel = State(initialValue: viewModel)
         self.onSubmit = onSubmit
     }
@@ -47,6 +47,8 @@ struct AddExpenseView: View {
                             .listRowInsets(EdgeInsets())
                         }
                     }
+
+                    subscriptionSection
 
                     Section {
                         PillPicker(options: ExpenseKind.allCases, selection: $viewModel.kind, title: \.displayName)
@@ -114,6 +116,32 @@ struct AddExpenseView: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    private var subscriptionSection: some View {
+        Section {
+            if viewModel.isSubscriptionCharge {
+                Toggle(isOn: $viewModel.appliesToNextCharges) {
+                    Label("Aplicar a los próximos cobros", systemImage: "repeat")
+                }
+            } else {
+                Toggle(isOn: $viewModel.startsSubscription.animation()) {
+                    Label("Suscripción mensual", systemImage: "repeat")
+                }
+            }
+        } footer: {
+            if viewModel.isSubscriptionCharge {
+                Text("Este gasto es un cobro de una suscripción.")
+            } else if viewModel.startsSubscription {
+                let overdue = viewModel.overdueCharges()
+                if overdue > 0 {
+                    Text("Se cobrará sola el día \(viewModel.chargeDay) de cada mes. También se agregarán los cobros pendientes desde esa fecha: \(overdue).")
+                } else {
+                    Text("Se cobrará sola el día \(viewModel.chargeDay) de cada mes, hasta que la elimines.")
+                }
+            }
+        }
+        .tint(Theme.accent)
     }
 
     private var debtSection: some View {
@@ -200,7 +228,7 @@ struct AddExpenseView: View {
 
     private func save() {
         guard viewModel.canSave, let expense = viewModel.makeExpense() else { return }
-        onSubmit(expense)
+        onSubmit(expense, viewModel.appliesToNextCharges)
         dismiss()
     }
 }

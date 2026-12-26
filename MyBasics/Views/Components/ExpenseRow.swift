@@ -18,7 +18,14 @@ struct ExpenseRow: View {
                 Text(expense.displayTitle)
                     .font(.body.weight(.medium))
                     .lineLimit(1)
-                KindBadge(kind: expense.kind)
+                HStack(spacing: 6) {
+                    KindBadge(kind: expense.kind)
+                    if expense.subscriptionId != nil {
+                        Image(systemName: "repeat")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
                 // En su propia línea para que no se corte.
                 if let status = sharedStatus {
                     Label(status.text, systemImage: status.icon)
@@ -77,6 +84,7 @@ struct ExpenseRow: View {
         if expense.reimbursedCents > 0 {
             parts.append(String(localized: "Pagaste \(money(expense.amountCents))"))
         }
+        if expense.subscriptionId != nil { parts.append(String(localized: "Suscripción mensual")) }
         if let status = sharedStatus { parts.append(status.text) }
         return parts.joined(separator: ", ")
     }

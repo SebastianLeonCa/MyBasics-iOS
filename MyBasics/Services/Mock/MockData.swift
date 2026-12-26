@@ -22,14 +22,14 @@ nonisolated enum MockData {
             list += [
                 Seed(monthOffset: m, day: 1, hour: 9, note: "Arriendo", category: "Hogar", cents: 120_000, kind: .fixed),
                 Seed(monthOffset: m, day: 3, hour: 8, note: "Gimnasio", category: "Salud", cents: 3_999, kind: .fixed),
-                Seed(monthOffset: m, day: 5, hour: 10, note: "Streaming", category: subs, cents: 1_549, kind: .fixed),
-                Seed(monthOffset: m, day: 7, hour: 10, note: "Música", category: subs, cents: 1_199, kind: .fixed),
+                Seed(monthOffset: m, day: 5, hour: 10, note: "Streaming", category: subs, cents: 1_549),
+                Seed(monthOffset: m, day: 7, hour: 10, note: "Música", category: subs, cents: 1_199),
                 Seed(monthOffset: m, day: 10, hour: 11, note: "Plan celular", category: "Otros", cents: 2_500, kind: .fixed),
-                Seed(monthOffset: m, day: 12, hour: 6, note: "Nube", category: subs, cents: 299, kind: .fixed),
+                Seed(monthOffset: m, day: 12, hour: 6, note: "Nube", category: subs, cents: 299),
             ]
         }
         // Suscripción cancelada: su último cobro fue hace dos meses.
-        list.append(Seed(monthOffset: -2, day: 8, hour: 9, note: "Revista digital", category: subs, cents: 1_399, kind: .fixed))
+        list.append(Seed(monthOffset: -2, day: 8, hour: 9, note: "Revista digital", category: subs, cents: 1_399))
 
         list += [
             // Mes actual

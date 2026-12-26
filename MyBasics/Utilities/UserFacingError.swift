@@ -37,7 +37,7 @@ struct UserFacingError: Identifiable {
             case "23505": return String(localized: "Ya existe una categoría con ese nombre.")
             case "42501": return String(localized: "No tienes permiso para hacer esto.")
             case "P0002", "PGRST116": return String(localized: "No se encontró el registro.")
-            case "PGRST202", "42P01", "42883":
+            case "PGRST202", "PGRST205", "42P01", "42703", "42883":
                 return String(localized: "La base de datos no está configurada. Ejecuta supabase/schema.sql en Supabase.")
             default: return postgrest.message
             }
