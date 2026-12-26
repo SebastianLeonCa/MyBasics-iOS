@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Fila estilo app bancaria: ícono, descripción, etiqueta Fijo/Variable, estado del compartido y monto.
+/// Fila estilo app bancaria: ícono, descripción, categoría, etiqueta Fijo, estado del compartido y monto.
 /// El monto es lo que de verdad te costó: si te devolvieron parte, se ve el neto y el original tachado.
 struct ExpenseRow: View {
     let expense: Expense
@@ -19,7 +19,14 @@ struct ExpenseRow: View {
                     .font(.body.weight(.medium))
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    KindBadge(kind: expense.kind)
+                    // Con descripción, la categoría va debajo. "Variable" es lo normal: solo se marca "Fijo".
+                    if let category = expense.category?.displayName, category != expense.displayTitle {
+                        Text(verbatim: category)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    if expense.kind == .fixed { KindBadge(kind: .fixed) }
                     if expense.subscriptionId != nil {
                         Image(systemName: "repeat")
                             .font(.caption2.weight(.semibold))

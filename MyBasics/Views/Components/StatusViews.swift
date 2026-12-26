@@ -26,11 +26,7 @@ struct LoadErrorView: View {
     let retry: () async -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("No se pudo cargar", systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(message)
-        } actions: {
+        IllustratedMessage(kind: .cloud, title: Text("No se pudo cargar"), message: Text(verbatim: message)) {
             Button("Reintentar") { Task { await retry() } }
                 .accentButton()
         }
@@ -44,7 +40,7 @@ struct SkeletonRows: View {
     var body: some View {
         ForEach(0..<count, id: \.self) { index in
             HStack(spacing: 12) {
-                Circle().frame(width: 36, height: 36)
+                RoundedRectangle(cornerRadius: 12).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: index.isMultiple(of: 2) ? "Supermercado" : "Almuerzo")
                     Text(verbatim: "Variable").font(.caption2)

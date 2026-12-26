@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Bindable var viewModel: HomeViewModel
     @Environment(\.currency) private var currency
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let onEdit: (Expense) -> Void
     let onAdd: () -> Void
 
@@ -82,11 +83,11 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Resumen (mes, filtro, gráfico, leyenda)
+    // MARK: - Resumen (mes, gráfico, filtro, categorías)
 
     private var summarySection: some View {
         Section {
-            VStack(spacing: 14) {
+            VStack(spacing: 18) {
                 MonthNavigator(
                     title: viewModel.monthTitle,
                     canGoForward: viewModel.canGoToNextMonth,
@@ -96,38 +97,48 @@ struct HomeView: View {
 
                 statusLine
 
-                VStack(spacing: 16) {
-                PillPicker(
-                    options: KindFilter.allCases,
-                    selection: Binding(
-                        get: { viewModel.filter },
-                        set: { newValue in Motion.animate { viewModel.filter = newValue } }),
-                    title: \.displayName)
-                    .accessibilityLabel("Tipo de gasto")
-
                 if viewModel.isShowingSkeleton {
                     ProgressView()
                         .frame(height: 240)
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel("Cargando gastos")
-                } else if viewModel.categoryTotals.isEmpty {
-                    emptyDonut
-                } else {
+                } else if !viewModel.categoryTotals.isEmpty {
                     DonutChartView(
                         totals: viewModel.categoryTotals,
                         totalCents: viewModel.totalCents,
                         selectedCategoryId: viewModel.selectedCategoryId,
                         onSelect: viewModel.toggleSelection
                     )
+                }
 
-                    CategoryLegendView(
-                        totals: viewModel.categoryTotals,
-                        selectedCategoryId: viewModel.selectedCategoryId,
-                        onSelect: viewModel.toggleSelection
-                    )
+                // Sin gastos en el mes no hay nada que filtrar.
+                if !viewModel.expenses.isEmpty {
+                    PillPicker(
+                        options: KindFilter.allCases,
+                        selection: Binding(
+                            get: { viewModel.filter },
+                            set: { newValue in Motion.animate { viewModel.filter = newValue } }),
+                        title: \.displayName)
+                        .accessibilityLabel("Tipo de gasto")
                 }
+
+                if !viewModel.categoryTotals.isEmpty {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        // Con texto muy grande, una lista se lee mejor que las tarjetas.
+                        CategoryLegendView(
+                            totals: viewModel.categoryTotals,
+                            selectedCategoryId: viewModel.selectedCategoryId,
+                            onSelect: viewModel.toggleSelection
+                        )
+                        .card()
+                    } else {
+                        CategoryTilesView(
+                            totals: viewModel.categoryTotals,
+                            selectedCategoryId: viewModel.selectedCategoryId,
+                            onSelect: viewModel.toggleSelection
+                        )
+                    }
                 }
-                .card()
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
@@ -165,31 +176,13 @@ struct HomeView: View {
         }
     }
 
-    /// Anillo gris con $0 cuando no hay datos, para que la pantalla no "salte".
-    private var emptyDonut: some View {
-        ZStack {
-            Circle()
-                .stroke(Theme.surfaceRaised, lineWidth: 36)
-                .padding(18)
-            VStack(spacing: 2) {
-                Text("Total").font(.subheadline).foregroundStyle(Theme.textSecondary)
-                Text(CurrencyFormatter.string(fromCents: 0, currency: currency))
-                    .font(Theme.amount(.title2))
-            }
-        }
-        .frame(height: 240)
-        .accessibilityElement(children: .combine)
-    }
-
     private var emptyState: some View {
         Section {
-            ContentUnavailableView {
-                Label(emptyTitle, systemImage: "sparkles")
-            } description: {
-                Text("Toca + para registrar tu primer gasto. Te toma menos de 10 segundos.")
-            } actions: {
-                Button("Agregar gasto", action: onAdd)
-                    .accentButton()
+            IllustratedMessage(
+                kind: .wallet, title: Text(verbatim: emptyTitle),
+                message: Text("Toca + para registrar tu primer gasto. Te toma menos de 10 segundos.")
+            ) {
+                Button("Agregar gasto", action: onAdd).accentButton()
             }
         }
         .themedRows()

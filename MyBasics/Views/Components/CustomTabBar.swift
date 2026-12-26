@@ -68,9 +68,9 @@ struct CustomTabBar: View {
             onAdd()
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: plusSize * 0.4, weight: .bold))
+                .font(.system(size: min(plusSize, 56) * 0.4, weight: .bold))
                 .foregroundStyle(Theme.onAccent)
-                .frame(width: plusSize, height: plusSize)
+                .frame(width: min(plusSize, 56), height: min(plusSize, 56))
                 .background(Theme.barAccent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                 .symbolEffect(.bounce, value: addTaps)
         }

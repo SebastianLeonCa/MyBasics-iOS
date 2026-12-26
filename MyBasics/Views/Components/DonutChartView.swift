@@ -64,16 +64,10 @@ struct DonutChartView: View {
             Text(selected?.name ?? String(localized: "Total"))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.textSecondary)
-            // El primer tamaño que quepa en el hueco del donut.
-            ViewThatFits(in: .horizontal) {
-                ForEach([Font.title2, .headline, .subheadline, .footnote], id: \.self) { font in
-                    Text(CurrencyFormatter.string(fromCents: selected?.amountCents ?? totalCents, currency: currency))
-                        .font(font.weight(.bold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .fixedSize()
-                }
-            }
+            // Se encoge para caber en el hueco del donut.
+            Text(CurrencyFormatter.string(fromCents: selected?.amountCents ?? totalCents, currency: currency))
+                .font(Theme.amount(.title2))
+                .contentTransition(.numericText())
             if let selected {
                 Text(percent(selected.share))
                     .font(.footnote.weight(.semibold))
@@ -84,7 +78,7 @@ struct DonutChartView: View {
         .minimumScaleFactor(0.4)
         .multilineTextAlignment(.center)
         // El hueco del donut tiene un tamaño fijo: el texto crece hasta un tope (VoiceOver lee el valor completo).
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .combine)
     }
 

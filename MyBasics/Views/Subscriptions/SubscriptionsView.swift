@@ -27,10 +27,10 @@ struct SubscriptionsView: View {
                     } else if !viewModel.hasLoaded {
                         Section { SkeletonRows(count: 3) }
                     } else if viewModel.subscriptions.isEmpty {
-                        ContentUnavailableView(
-                            "Sin suscripciones",
-                            systemImage: "repeat.circle",
-                            description: Text("Al agregar un gasto, activa \"Suscripción mensual\" y aparecerá aquí.")
+                        IllustratedMessage(
+                            kind: .calendar,
+                            title: Text("Sin suscripciones"),
+                            message: Text("Al agregar un gasto, activa \"Suscripción mensual\" y aparecerá aquí.")
                         )
                     } else {
                         if !viewModel.active.isEmpty {
@@ -116,7 +116,7 @@ struct SubscriptionsView: View {
         Button { selected = item } label: {
             HStack(spacing: 12) {
                 CategoryIcon(
-                    icon: item.category?.icon ?? "repeat", colorHex: item.category?.colorHex ?? "#5E60CE", size: 32)
+                    icon: item.category?.icon ?? "repeat", colorHex: item.category?.colorHex ?? "#5E60CE", size: 40)
                     .opacity(item.isActive ? 1 : 0.4)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: item.displayName)

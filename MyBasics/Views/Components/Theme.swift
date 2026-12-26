@@ -94,7 +94,7 @@ struct PillPicker<Value: Hashable>: View {
                     Text(verbatim: title(option))
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(isSelected ? Theme.onAccent : Theme.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {

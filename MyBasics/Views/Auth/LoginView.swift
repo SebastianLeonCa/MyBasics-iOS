@@ -20,7 +20,7 @@ struct LoginView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: 22) {
                 header
                 // Apple y Google solo aparecen si están configurados; sin ninguno, queda solo el email.
                 if hasSocialButtons {
@@ -30,7 +30,7 @@ struct LoginView: View {
                 emailForm
             }
             .padding(.horizontal, 24)
-            .padding(.vertical, 32)
+            .padding(.vertical, 12)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
@@ -52,19 +52,16 @@ struct LoginView: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            Image("LaunchLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 84, height: 84)
-                .accessibilityHidden(true)
-            Text(verbatim: "MyBasics")
+            LoginHero()
+                .padding(.horizontal, -8)
+            Text("Tus gastos,\nen segundos")
                 .font(.system(.largeTitle, weight: .bold))
-            Text("Tus gastos del día a día, en segundos.")
-                .font(.body)
+                .accessibilityAddTraits(.isHeader)
+            Text("MyBasics te muestra en qué se va tu dinero cada mes.")
+                .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
         }
-        .padding(.top, 12)
+        .multilineTextAlignment(.center)
     }
 
     private var hasSocialButtons: Bool { env.isAppleSignInEnabled || viewModel.isGoogleConfigured }

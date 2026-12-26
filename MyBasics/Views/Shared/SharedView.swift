@@ -29,10 +29,10 @@ struct SharedView: View {
                     } else if !viewModel.hasLoaded {
                         Section { SkeletonRows(count: 3) }
                     } else if viewModel.shares.isEmpty {
-                        ContentUnavailableView(
-                            "Todo al día",
-                            systemImage: "checkmark.circle",
-                            description: Text("Cuando compartas un gasto con alguien, aparecerá aquí hasta que se pague.")
+                        IllustratedMessage(
+                            kind: .friends,
+                            title: Text("Todo al día"),
+                            message: Text("Cuando compartas un gasto con alguien, aparecerá aquí hasta que se pague.")
                         )
                     } else {
                         ForEach(viewModel.balances) { balance in
@@ -100,7 +100,7 @@ struct SharedView: View {
             CategoryIcon(
                 icon: share.expense.category?.icon ?? "tag",
                 colorHex: share.expense.category?.colorHex ?? "#8E8E93",
-                size: 32)
+                size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: share.expense.displayTitle)
                     .font(.body)
