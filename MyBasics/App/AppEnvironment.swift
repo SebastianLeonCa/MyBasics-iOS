@@ -17,6 +17,7 @@ final class AppEnvironment {
     }
 
     let expenseRepository: any ExpenseRepository
+    let subscriptionRepository: any SubscriptionRepository
     let categoryRepository: any CategoryRepository
     let authService: any AuthService
     let dataSource: DataSource
@@ -41,6 +42,7 @@ final class AppEnvironment {
 
     init(
         expenseRepository: any ExpenseRepository,
+        subscriptionRepository: any SubscriptionRepository,
         categoryRepository: any CategoryRepository,
         authService: any AuthService,
         dataSource: DataSource,
@@ -49,6 +51,7 @@ final class AppEnvironment {
         isAppleSignInEnabled: Bool = SupabaseConfig.isAppleSignInEnabled()
     ) {
         self.expenseRepository = expenseRepository
+        self.subscriptionRepository = subscriptionRepository
         self.categoryRepository = categoryRepository
         self.authService = authService
         self.dataSource = dataSource
@@ -72,6 +75,7 @@ final class AppEnvironment {
         let client = SupabaseClientFactory.make(config)
         return AppEnvironment(
             expenseRepository: SupabaseExpenseRepository(client: client),
+            subscriptionRepository: SupabaseSubscriptionRepository(client: client),
             categoryRepository: SupabaseCategoryRepository(client: client),
             authService: SupabaseAuthService(client: client),
             dataSource: .supabase,
@@ -88,8 +92,10 @@ final class AppEnvironment {
     ) -> AppEnvironment {
         let categories = MockCategoryRepository()
         let expenses = withSampleData ? MockData.expenses(categories: categories.categories) : []
+        let repository = MockExpenseRepository(expenses: expenses, categories: { categories.categories })
         return AppEnvironment(
-            expenseRepository: MockExpenseRepository(expenses: expenses, categories: { categories.categories }),
+            expenseRepository: repository,
+            subscriptionRepository: repository,
             categoryRepository: categories,
             authService: MockAuthService(signedIn: signedIn),
             dataSource: .mock

@@ -12,6 +12,11 @@ nonisolated struct Expense: Identifiable, Codable, Hashable, Sendable {
     /// Categoría embebida (viene de la consulta anidada `category:categories(...)`).
     var category: Category?
     var debts: [Debt]
+    /// Suscripción a la que pertenece este cobro (nil = gasto normal).
+    var subscriptionId: UUID?
+    /// Al guardarlo, crea una suscripción mensual con este gasto como primer cobro.
+    /// Es una orden para el repositorio: no se lee de vuelta ni va a la caché.
+    var startsSubscription = false
 
     init(
         id: UUID = UUID(),
@@ -21,7 +26,8 @@ nonisolated struct Expense: Identifiable, Codable, Hashable, Sendable {
         note: String? = nil,
         spentAt: Date = .now,
         category: Category? = nil,
-        debts: [Debt] = []
+        debts: [Debt] = [],
+        subscriptionId: UUID? = nil
     ) {
         self.id = id
         self.categoryId = categoryId
@@ -31,6 +37,7 @@ nonisolated struct Expense: Identifiable, Codable, Hashable, Sendable {
         self.spentAt = spentAt
         self.category = category
         self.debts = debts
+        self.subscriptionId = subscriptionId
     }
 
     enum CodingKeys: String, CodingKey {
@@ -42,6 +49,7 @@ nonisolated struct Expense: Identifiable, Codable, Hashable, Sendable {
         case spentAt = "spent_at"
         case category
         case debts
+        case subscriptionId = "subscription_id"
     }
 
     init(from decoder: Decoder) throws {
@@ -54,6 +62,7 @@ nonisolated struct Expense: Identifiable, Codable, Hashable, Sendable {
         spentAt = try c.decode(Date.self, forKey: .spentAt)
         category = try c.decodeIfPresent(Category.self, forKey: .category)
         debts = try c.decodeIfPresent([Debt].self, forKey: .debts) ?? []
+        subscriptionId = try c.decodeIfPresent(UUID.self, forKey: .subscriptionId)
     }
 }
 

@@ -5,13 +5,16 @@ nonisolated enum SupabaseQuery {
     static let categoryColumns = "id,name,color_hex,icon,is_default"
     static let debtColumns = "id,counterparty_name,amount_cents,direction,is_settled,settled_at"
 
+    static let subscriptionColumns =
+        "id,category_id,name,amount_cents,kind,charge_day,next_charge_on,cancelled_at,category:categories(\(categoryColumns))"
+
     /// Gasto con su categoría y sus montos compartidos embebidos (una sola consulta).
     static let expenseColumns =
-        "id,category_id,amount_cents,kind,note,spent_at,category:categories(\(categoryColumns)),debts(\(debtColumns))"
+        "id,category_id,amount_cents,kind,note,spent_at,subscription_id,category:categories(\(categoryColumns)),debts(\(debtColumns))"
 
     /// Igual, pero solo gastos con al menos un compartido pendiente (`!inner` filtra los padres).
     static let expenseWithPendingDebtsColumns =
-        "id,category_id,amount_cents,kind,note,spent_at,category:categories(\(categoryColumns)),debts!inner(\(debtColumns))"
+        "id,category_id,amount_cents,kind,note,spent_at,subscription_id,category:categories(\(categoryColumns)),debts!inner(\(debtColumns))"
 }
 
 /// Parámetros de la función `save_expense` (ver supabase/schema.sql).
@@ -32,6 +35,9 @@ nonisolated struct ExpensePayload: Encodable, Sendable {
     let kind: String
     let note: String?
     let spent_at: String
+    let starts_subscription: Bool
+    /// Define el día de cobro según la hora local del usuario.
+    let timezone = TimeZone.current.identifier
 
     init(_ e: Expense) {
         id = e.id
@@ -40,6 +46,7 @@ nonisolated struct ExpensePayload: Encodable, Sendable {
         kind = e.kind.rawValue
         note = e.note
         spent_at = JSONCoding.iso8601String(e.spentAt)
+        starts_subscription = e.startsSubscription
     }
 }
 
@@ -80,6 +87,37 @@ nonisolated struct CategoryInsert: Encodable, Sendable {
 nonisolated struct SettleDebtPayload: Encodable, Sendable {
     let is_settled = true
     let settled_at: String
+}
+
+nonisolated struct SyncSubscriptionsParams: Encodable, Sendable {
+    let p_timezone = TimeZone.current.identifier
+}
+
+nonisolated struct SetSubscriptionActiveParams: Encodable, Sendable {
+    let p_id: UUID
+    let p_active: Bool
+    let p_timezone = TimeZone.current.identifier
+}
+
+nonisolated struct SubscriptionUpdatePayload: Encodable, Sendable {
+    let name: String?
+    let amount_cents: Int
+    let kind: String
+
+    init(_ s: Subscription) {
+        name = s.name
+        amount_cents = s.amountCents
+        kind = s.kind.rawValue
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, amount_cents, kind }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)   // null explícito: permite borrar el nombre
+        try c.encode(amount_cents, forKey: .amount_cents)
+        try c.encode(kind, forKey: .kind)
+    }
 }
 
 /// Para leer solo el id de las filas afectadas.

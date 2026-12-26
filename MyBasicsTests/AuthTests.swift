@@ -119,6 +119,7 @@ final class SessionTests: XCTestCase {
         let cache = InMemoryExpenseCache()
         let env = AppEnvironment(
             expenseRepository: MockExpenseRepository(),
+            subscriptionRepository: MockExpenseRepository(),
             categoryRepository: MockCategoryRepository(),
             authService: auth,
             dataSource: .mock,

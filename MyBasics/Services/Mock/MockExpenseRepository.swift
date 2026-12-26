@@ -1,11 +1,19 @@
 import Foundation
 
-/// Repositorio en memoria. Se pierde al cerrar la app.
-final class MockExpenseRepository: ExpenseRepository {
+/// Repositorio en memoria de gastos y suscripciones. Se pierde al cerrar la app.
+final class MockExpenseRepository: ExpenseRepository, SubscriptionRepository {
     private var expenses: [Expense]
+    private var subscriptions: [Subscription] = []
+    private var didImport = false
+    private let now: () -> Date
     private let categories: () -> [Category]
 
-    init(expenses: [Expense] = [], categories: @escaping () -> [Category] = { Category.defaults }) {
+    init(
+        expenses: [Expense] = [],
+        categories: @escaping () -> [Category] = { Category.defaults },
+        now: @escaping () -> Date = { .now }
+    ) {
+        self.now = now
         self.expenses = expenses
         self.categories = categories
     }
@@ -25,7 +33,7 @@ final class MockExpenseRepository: ExpenseRepository {
     }
 
     func create(_ expense: Expense) async throws -> Expense {
-        let stored = withCategory(expense)
+        let stored = startSubscriptionIfNeeded(withCategory(expense))
         expenses.append(stored)
         return stored
     }
@@ -34,7 +42,7 @@ final class MockExpenseRepository: ExpenseRepository {
         guard let index = expenses.firstIndex(where: { $0.id == expense.id }) else {
             throw RepositoryError.notFound
         }
-        let stored = withCategory(expense)
+        let stored = startSubscriptionIfNeeded(withCategory(expense))
         expenses[index] = stored
         return stored
     }
@@ -52,6 +60,88 @@ final class MockExpenseRepository: ExpenseRepository {
             }
         }
         throw RepositoryError.notFound
+    }
+
+    // MARK: - Suscripciones (misma lógica que las funciones de supabase/schema.sql)
+
+    func syncSubscriptions() async throws -> Int {
+        importOldExpensesOnce()
+        var added = 0
+        for i in subscriptions.indices where subscriptions[i].isActive {
+            while subscriptions[i].nextChargeOn <= now() {
+                let s = subscriptions[i]
+                expenses.append(Expense(
+                    categoryId: s.categoryId, amountCents: s.amountCents, kind: s.kind, note: s.name,
+                    spentAt: s.nextChargeOn, subscriptionId: s.id))
+                subscriptions[i].nextChargeOn = SubscriptionSchedule.nextCharge(after: s.nextChargeOn, day: s.chargeDay)
+                added += 1
+            }
+        }
+        return added
+    }
+
+    func fetchSubscriptions() async throws -> [Subscription] {
+        subscriptions
+            .map { s in
+                var copy = s
+                copy.category = categories().first { $0.id == s.categoryId }
+                return copy
+            }
+            .sorted { $0.nextChargeOn < $1.nextChargeOn }
+    }
+
+    func updateSubscription(_ subscription: Subscription) async throws {
+        let i = try subscriptionIndex(subscription.id)
+        subscriptions[i].name = subscription.name
+        subscriptions[i].amountCents = subscription.amountCents
+        subscriptions[i].kind = subscription.kind
+    }
+
+    func setSubscription(id: UUID, active: Bool) async throws {
+        let i = try subscriptionIndex(id)
+        guard subscriptions[i].isActive != active else { return }
+        subscriptions[i].cancelledAt = active ? nil : now()
+        while active, subscriptions[i].nextChargeOn <= now() {
+            subscriptions[i].nextChargeOn = SubscriptionSchedule.nextCharge(
+                after: subscriptions[i].nextChargeOn, day: subscriptions[i].chargeDay)
+        }
+    }
+
+    private func subscriptionIndex(_ id: UUID) throws -> Int {
+        guard let i = subscriptions.firstIndex(where: { $0.id == id }) else { throw RepositoryError.notFound }
+        return i
+    }
+
+    private func startSubscriptionIfNeeded(_ expense: Expense) -> Expense {
+        var copy = expense
+        copy.startsSubscription = false
+        if expense.startsSubscription, expense.subscriptionId == nil {
+            let subscription = Subscription(startingWith: expense)
+            subscriptions.append(subscription)
+            copy.subscriptionId = subscription.id
+        }
+        return copy
+    }
+
+    private func importOldExpensesOnce() {
+        guard !didImport else { return }
+        didImport = true
+        let activeSince = Calendar.app.date(
+            byAdding: .day, value: -SubscriptionAnalytics.activeWindowDays, to: now()) ?? now()
+        let old = expenses.indices.filter {
+            expenses[$0].subscriptionId == nil && withCategory(expenses[$0]).category?.isSubscriptions == true
+        }
+        let groups = Dictionary(grouping: old) {
+            (expenses[$0].note ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        }
+        for indices in groups.values {
+            guard let last = indices.max(by: { expenses[$0].spentAt < expenses[$1].spentAt }) else { continue }
+            var subscription = Subscription(startingWith: expenses[last])
+            subscription.kind = .variable
+            subscription.cancelledAt = expenses[last].spentAt < activeSince ? now() : nil
+            subscriptions.append(subscription)
+            for i in indices { expenses[i].subscriptionId = subscription.id }
+        }
     }
 
     /// Simula el join `category:categories(...)` de Supabase.
