@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.openURL) private var openURL
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.light
     @State private var confirmingSignOut = false
     @State private var confirmingDelete = false
     @State private var isWorking = false
@@ -26,6 +27,11 @@ struct SettingsView: View {
                     }
 
                     Section {
+                        Picker(selection: $appearance) {
+                            ForEach(AppAppearance.allCases) { Text(verbatim: $0.displayName).tag($0) }
+                        } label: {
+                            Label("Apariencia", systemImage: "circle.lefthalf.filled")
+                        }
                         Button {
                             // Abre los ajustes de la app en iOS, donde se elige el idioma de la app.
                             if let url = URL(string: "app-settings:") { openURL(url) }

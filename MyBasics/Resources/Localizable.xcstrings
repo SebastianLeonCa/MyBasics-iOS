@@ -138,6 +138,16 @@
         }
       }
     },
+    "Apariencia": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
     "Aplicar a los próximos cobros": {
       "localizations": {
         "en": {
@@ -319,6 +329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Movies"
+          }
+        }
+      }
+    },
+    "Claro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
           }
         }
       }
@@ -1526,6 +1546,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leisure"
+          }
+        }
+      }
+    },
+    "Oscuro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
           }
         }
       }

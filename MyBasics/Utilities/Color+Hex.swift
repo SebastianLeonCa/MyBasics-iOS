@@ -22,6 +22,13 @@ extension Color {
         self.init(.sRGB, red: r, green: g, blue: b, opacity: a)
     }
 
+    /// Color que cambia con el modo claro u oscuro. Los hex son constantes del código.
+    init(light: String, dark: String) {
+        let light = UIColor(Color(hex: light)!), dark = UIColor(Color(hex: dark)!)
+        // UIKit puede resolverlo fuera del hilo principal.
+        self.init(uiColor: UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
+    }
+
     /// "#RRGGBB" del color resuelto (útil al crear categorías con un ColorPicker).
     func hexString(in environment: EnvironmentValues = EnvironmentValues()) -> String {
         let c = resolve(in: environment)

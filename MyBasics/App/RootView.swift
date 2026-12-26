@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.light
 
     var body: some View {
         @Bindable var env = env
@@ -34,7 +35,7 @@ struct RootView: View {
         // Una sola moneda para toda la app (y sus hojas), desde un único lugar.
         .environment(\.currency, env.currency)
         .tint(Theme.accent)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(appearance.colorScheme)
         .onAppear { Motion.isReduced = reduceMotion }
         .onChange(of: reduceMotion) { _, value in Motion.isReduced = value }
     }

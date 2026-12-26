@@ -69,7 +69,6 @@ struct DonutChartView: View {
                 ForEach([Font.title2, .headline, .subheadline, .footnote], id: \.self) { font in
                     Text(CurrencyFormatter.string(fromCents: selected?.amountCents ?? totalCents, currency: currency))
                         .font(font.weight(.bold))
-                        .fontDesign(.rounded)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .fixedSize()

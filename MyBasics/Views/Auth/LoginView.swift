@@ -56,10 +56,9 @@ struct LoginView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 84, height: 84)
-                .shadow(color: Theme.accent.opacity(0.45), radius: 24)
                 .accessibilityHidden(true)
             Text(verbatim: "MyBasics")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .font(.system(.largeTitle, weight: .bold))
             Text("Tus gastos del día a día, en segundos.")
                 .font(.body)
                 .foregroundStyle(Theme.textSecondary)
@@ -134,7 +133,6 @@ struct LoginView: View {
                     .padding(14)
             }
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 1))
 
             if viewModel.mode == .signUp {
                 Label("Mínimo \(LoginViewModel.minimumPasswordLength) caracteres.",
@@ -159,11 +157,11 @@ struct LoginView: View {
             } label: {
                 Text(viewModel.mode == .signUp ? "Crear cuenta" : "Iniciar sesión")
                     .font(.headline)
-                    .foregroundStyle(viewModel.canSubmit ? Color.black : Theme.textTertiary)
+                    .foregroundStyle(viewModel.canSubmit ? Theme.onPrimary : Theme.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(viewModel.canSubmit ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.surfaceRaised))
+                            .fill(viewModel.canSubmit ? Theme.primaryFill : Theme.surfaceRaised)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }

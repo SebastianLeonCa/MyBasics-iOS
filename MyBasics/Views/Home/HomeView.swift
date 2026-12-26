@@ -189,8 +189,7 @@ struct HomeView: View {
                 Text("Toca + para registrar tu primer gasto. Te toma menos de 10 segundos.")
             } actions: {
                 Button("Agregar gasto", action: onAdd)
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(.black)
+                    .accentButton()
             }
         }
         .themedRows()

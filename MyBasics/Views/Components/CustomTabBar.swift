@@ -24,13 +24,13 @@ enum AppTab: Hashable, CaseIterable {
     var selectedIcon: String { icon + ".fill" }
 }
 
-/// Barra inferior flotante: dos pestañas a cada lado de un botón "+" redondo y brillante.
+/// Barra inferior flotante: dos pestañas a cada lado de un botón "+".
 struct CustomTabBar: View {
     @Binding var selection: AppTab
     let onAdd: () -> Void
     @State private var addTaps = 0
 
-    @ScaledMetric(relativeTo: .title) private var plusSize: CGFloat = 60
+    @ScaledMetric(relativeTo: .title) private var plusSize: CGFloat = 52
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
@@ -38,18 +38,13 @@ struct CustomTabBar: View {
             tabButton(.shared)
             addButton
                 .padding(.horizontal, 6)
-                .offset(y: -14)
             tabButton(.subscriptions)
             tabButton(.settings)
         }
         .padding(.horizontal, 8)
-        .frame(height: 64)
+        .frame(height: 72)
         .background {
-            Capsule(style: .continuous)
-                .fill(Theme.surface.opacity(0.92))
-                .background(.ultraThinMaterial, in: Capsule(style: .continuous))
-                .overlay(Capsule(style: .continuous).strokeBorder(Theme.stroke, lineWidth: 1))
-                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+            RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.bar)
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
@@ -74,11 +69,9 @@ struct CustomTabBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: plusSize * 0.4, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: plusSize, height: plusSize)
-                .background(Theme.accentGradient, in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-                .shadow(color: Theme.accent.opacity(0.55), radius: 14, y: 4)
+                .background(Theme.barAccent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                 .symbolEffect(.bounce, value: addTaps)
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -103,7 +96,7 @@ struct CustomTabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(isSelected ? Theme.accent : Theme.textTertiary)
+            .foregroundStyle(isSelected ? Theme.barAccent : Theme.barItem)
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(Rectangle())
         }

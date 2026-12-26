@@ -102,7 +102,6 @@ struct SubscriptionsView: View {
                     .foregroundStyle(.secondary)
                 Text(CurrencyFormatter.string(fromCents: viewModel.monthlyTotalCents, currency: currency))
                     .font(Theme.amount(.largeTitle))
-                    .foregroundStyle(Theme.accent)
                     .contentTransition(.numericText())
                 Text("\(viewModel.active.count) activas")
                     .font(.footnote)

@@ -32,8 +32,7 @@ struct LoadErrorView: View {
             Text(message)
         } actions: {
             Button("Reintentar") { Task { await retry() } }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(.black)
+                .accentButton()
         }
     }
 }

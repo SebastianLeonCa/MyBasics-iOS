@@ -103,13 +103,13 @@ struct AddExpenseView: View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(CurrencyFormatter.symbol(for: viewModel.currency))
-                    .font(.system(.title, design: .rounded, weight: .semibold))
+                    .font(.system(.title, weight: .semibold))
                     .foregroundStyle(Theme.accent)
                 TextField(amountPlaceholder, text: Binding(
                     get: { viewModel.amountText },
                     set: { viewModel.setAmountText($0) }
                 ))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .font(.system(.largeTitle, weight: .bold))
                     .keyboardType(viewModel.usesDecimals ? .decimalPad : .numberPad)
                     .focused($focusedField, equals: .amount)
                     .accessibilityLabel("Monto")
@@ -141,7 +141,7 @@ struct AddExpenseView: View {
                 }
             }
         }
-        .tint(Theme.accent)
+        .tint(Theme.accentFill)
     }
 
     private var debtSection: some View {
@@ -260,8 +260,8 @@ struct AddExpenseView: View {
                         Text(verbatim: preset.label)
                             .font(.footnote.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 32)
-                            .foregroundStyle(isSelected ? Color.black : Theme.textSecondary)
-                            .background(isSelected ? Theme.accent : Theme.surfaceRaised, in: Capsule())
+                            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textSecondary)
+                            .background(isSelected ? Theme.accentFill : Theme.surfaceRaised, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.borderless)

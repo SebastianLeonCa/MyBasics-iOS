@@ -122,7 +122,7 @@ struct SharedView: View {
             } label: {
                 Image(systemName: "checkmark.circle")
                     .font(.title2)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.positive)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Marcar como pagado")
@@ -133,7 +133,7 @@ struct SharedView: View {
             } label: {
                 Label("Pagado", systemImage: "checkmark")
             }
-            .tint(Theme.accentDeep)
+            .tint(Color(hex: "#0F9E78"))
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: "Marcar como pagado") {

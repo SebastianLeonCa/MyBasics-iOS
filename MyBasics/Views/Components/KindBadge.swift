@@ -11,7 +11,7 @@ struct KindBadge: View {
             .padding(.vertical, 2)
             .foregroundStyle(kind == .fixed ? Theme.accent : Theme.textSecondary)
             .background(
-                (kind == .fixed ? Theme.accent : Color.white).opacity(kind == .fixed ? 0.14 : 0.08),
+                (kind == .fixed ? Theme.accent : Color.primary).opacity(kind == .fixed ? 0.14 : 0.07),
                 in: Capsule()
             )
     }

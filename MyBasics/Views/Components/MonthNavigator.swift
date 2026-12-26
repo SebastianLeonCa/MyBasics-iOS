@@ -15,7 +15,7 @@ struct MonthNavigator: View {
             Spacer()
 
             Text(title)
-                .font(.system(.title3, design: .rounded, weight: .bold))
+                .font(.system(.title3, weight: .semibold))
                 .contentTransition(.numericText())
                 .accessibilityAddTraits(.isHeader)
 
@@ -33,10 +33,9 @@ struct MonthNavigator: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(.primary)
                 .frame(width: 40, height: 40)
-                .background(Theme.surfaceRaised, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .frame(width: 44, height: 44)
         }
     }
