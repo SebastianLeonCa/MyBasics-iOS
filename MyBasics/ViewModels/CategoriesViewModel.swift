@@ -12,9 +12,9 @@ final class CategoriesViewModel {
         self.repository = repository
     }
 
-    func load() async {
+    func load(refreshing: Bool = false) async {
         do {
-            categories = try await repository.fetchCategories()
+            categories = refreshing ? try await repository.refreshCategories() : try await repository.fetchCategories()
             hasLoaded = true
             loadError = nil
         } catch is CancellationError {

@@ -18,7 +18,8 @@ Los datos se guardan en tu Supabase, así que no se pierden al reinstalar.
 
 ## Instalar
 
-1. En Xcode, arriba, elige tu **iPhone** como destino (en vez del simulador) y pulsa **Run** (⌘R).
+1. En Xcode, arriba, elige el esquema **MyBasics (iPhone)** y tu **iPhone** como destino, y pulsa **Run** (⌘R).
+   Ese esquema instala la versión optimizada (*Release*). El esquema **MyBasics** es para desarrollar: es más lento.
 2. La primera vez, el iPhone dirá que el desarrollador no es de confianza:
    **Ajustes › General › VPN y gestión de dispositivos** › tu Apple ID › **Confiar**. Vuelve a pulsar ⌘R.
 3. Listo: la app queda en tu pantalla de inicio y funciona sin el cable.

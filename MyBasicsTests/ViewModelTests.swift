@@ -120,11 +120,15 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(vm.expenses.count, 1)
     }
 
-    func testChangingMonthClearsOldDataUntilLoaded() async {
-        let (vm, _) = makeViewModel()
+    func testChangingToAnUnseenMonthClearsOldDataUntilLoaded() async {
+        let (_, inner) = makeViewModel()
+        let repo = SlowRepository(inner)   // el mes anterior aún no llega
+        let now = self.now
+        let vm = HomeViewModel(repository: repo, now: { now })
         await vm.load()
         vm.showPreviousMonth()
         XCTAssertTrue(vm.expenses.isEmpty)
+        XCTAssertTrue(vm.categoryTotals.isEmpty)
         XCTAssertTrue(vm.isShowingSkeleton)
     }
 }

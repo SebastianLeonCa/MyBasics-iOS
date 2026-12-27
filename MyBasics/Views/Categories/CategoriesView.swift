@@ -44,7 +44,7 @@ struct CategoriesView: View {
             }
         }
         .task { await viewModel.load() }
-        .refreshable { await viewModel.load() }
+        .refreshable { await viewModel.load(refreshing: true) }
         .sheet(isPresented: $showingNew) {
             NewCategoryView { category in
                 try await viewModel.add(category)

@@ -69,8 +69,7 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .task(id: viewModel.month) { await viewModel.load() }
             .refreshable {
-                await viewModel.syncSubscriptions()
-                await viewModel.load()
+                await viewModel.refresh()
             }
             .sensoryFeedback(.success, trigger: viewModel.savedFeedback)
             .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.deletedFeedback)

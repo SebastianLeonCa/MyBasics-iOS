@@ -60,13 +60,14 @@ final class SupabaseExpenseRepository: ExpenseRepository {
         if updated.isEmpty { throw RepositoryError.notFound }
     }
 
-    /// Gasto + compartidos en una sola transacción (función `save_expense`), y luego
-    /// se lee de vuelta con la categoría embebida para devolver exactamente lo guardado.
+    /// Gasto + compartidos en una sola transacción (función `save_expense`).
+    /// Solo se lee de vuelta si el servidor agrega algo: el enlace a una suscripción nueva.
     private func save(_ expense: Expense) async throws -> Expense {
         try await client
             .rpc("save_expense", params: SaveExpenseParams(expense))
             .execute()
 
+        if !expense.startsSubscription, expense.category != nil { return expense }
         return try await client
             .from("expenses")
             .select(SupabaseQuery.expenseColumns)

@@ -2,20 +2,15 @@ import SwiftUI
 
 /// Suscripciones mensuales. Se crean al marcar un gasto como suscripción y se cobran solas.
 struct SubscriptionsView: View {
-    @State private var viewModel: SubscriptionsViewModel
+    /// Vive en `SignedInView`: al volver a la pestaña los datos ya están.
+    @Bindable var viewModel: SubscriptionsViewModel
     @State private var selected: Subscription?
     @State private var pendingDelete: Subscription?
     @State private var showsCancelled = false
     @State private var confirmingClear = false
     @Environment(\.currency) private var currency
-    private let repository: any SubscriptionRepository
-    private let expenses: any ExpenseRepository
-
-    init(repository: any SubscriptionRepository, expenses: any ExpenseRepository) {
-        self.repository = repository
-        self.expenses = expenses
-        _viewModel = State(initialValue: SubscriptionsViewModel(repository: repository, expenses: expenses))
-    }
+    let repository: any SubscriptionRepository
+    let expenses: any ExpenseRepository
 
     var body: some View {
         NavigationStack {
@@ -58,7 +53,7 @@ struct SubscriptionsView: View {
             .navigationTitle("Suscripciones")
             .themedScreen()
             .task { await viewModel.load() }
-            .refreshable { await viewModel.load() }
+            .refreshable { await viewModel.load(syncing: true) }
             .errorAlert($viewModel.alert)
             .alert(
                 "¿Eliminar esta suscripción?",

@@ -2,12 +2,9 @@ import SwiftUI
 
 /// "Compartidos": gastos que dividiste con alguien. Agrupado por persona con su saldo neto.
 struct SharedView: View {
-    @State private var viewModel: SharedViewModel
+    /// Vive en `SignedInView`: al volver a la pestaña los datos ya están.
+    @Bindable var viewModel: SharedViewModel
     @Environment(\.currency) private var currency
-
-    init(repository: any ExpenseRepository) {
-        _viewModel = State(initialValue: SharedViewModel(repository: repository))
-    }
 
     var body: some View {
         NavigationStack {

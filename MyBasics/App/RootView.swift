@@ -46,6 +46,8 @@ struct SignedInView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.scenePhase) private var scenePhase
     @State private var homeViewModel: HomeViewModel
+    @State private var sharedViewModel: SharedViewModel
+    @State private var subscriptionsViewModel: SubscriptionsViewModel
     @State private var tab: AppTab = .home
     @State private var editor: ExpenseEditorRoute?
 
@@ -56,6 +58,9 @@ struct SignedInView: View {
             subscriptions: environment.subscriptionRepository,
             cache: environment.expenseCache,
             userId: { auth.currentUserId }))
+        _sharedViewModel = State(initialValue: SharedViewModel(repository: environment.expenseRepository))
+        _subscriptionsViewModel = State(initialValue: SubscriptionsViewModel(
+            repository: environment.subscriptionRepository, expenses: environment.expenseRepository))
         #if DEBUG
         // Capturas para el App Store: -screenshotTab shared|subscriptions|settings, -screenshotAddExpense.
         let args = ProcessInfo.processInfo.arguments
@@ -79,9 +84,11 @@ struct SignedInView: View {
                     onAdd: { editor = ExpenseEditorRoute(expense: nil) }
                 )
             case .shared:
-                SharedView(repository: env.expenseRepository)
+                SharedView(viewModel: sharedViewModel)
             case .subscriptions:
-                SubscriptionsView(repository: env.subscriptionRepository, expenses: env.expenseRepository)
+                SubscriptionsView(
+                    viewModel: subscriptionsViewModel,
+                    repository: env.subscriptionRepository, expenses: env.expenseRepository)
             case .settings:
                 SettingsView()
             }
@@ -92,7 +99,13 @@ struct SignedInView: View {
             }
         }
         .task(id: scenePhase) {
-            if scenePhase == .active { await homeViewModel.syncSubscriptions() }
+            guard scenePhase == .active else { return }
+            let subscriptionsChanged = await homeViewModel.syncSubscriptions()
+            // Con Inicio listo, se adelanta lo demás para que abra al instante.
+            async let categories: Void = refreshCategories()
+            async let shared: Void = sharedViewModel.hasLoaded ? () : sharedViewModel.load()
+            async let subscriptions: Void = subscriptionsChanged ? subscriptionsViewModel.load() : ()
+            _ = await (categories, shared, subscriptions)
         }
         .sheet(item: $editor) { route in
             AddExpenseView(
@@ -103,7 +116,7 @@ struct SignedInView: View {
                 ),
                 onSubmit: { expense, appliesToNextCharges in
                     // Guardado optimista: Inicio lo muestra ya y revierte si el servidor falla.
-                    Task { 
+                    Task {
                         await homeViewModel.save(
                             expense, isNew: route.expense == nil, appliesToNextCharges: appliesToNextCharges)
                     }
@@ -113,6 +126,10 @@ struct SignedInView: View {
             )
         }
     }
+}
+
+private extension SignedInView {
+    func refreshCategories() async { _ = try? await env.categoryRepository.refreshCategories() }
 }
 
 /// Qué abre la hoja: nil = gasto nuevo, o el gasto a editar.

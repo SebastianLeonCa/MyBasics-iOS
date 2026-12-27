@@ -27,11 +27,13 @@ final class SubscriptionsViewModel {
     var cancelled: [Subscription] { subscriptions.filter { !$0.isActive } }
     var monthlyTotalCents: Int { active.reduce(0) { $0 + $1.amountCents } }
 
-    func load() async {
+    /// `syncing`: registra antes los cobros vencidos (al abrir la app ya se hizo).
+    func load(syncing: Bool = false) async {
         do {
-            try await repository.syncSubscriptions()
-            let list = try await repository.fetchSubscriptions()
-            let month = try await expenses.fetchExpenses(in: now().monthInterval())
+            if syncing { try await repository.syncSubscriptions() }
+            async let subscriptionList = repository.fetchSubscriptions()
+            async let monthExpenses = expenses.fetchExpenses(in: now().monthInterval())
+            let (list, month) = try await (subscriptionList, monthExpenses)
             Motion.animate {
                 subscriptions = list
                 chargesThisMonth = Dictionary(
